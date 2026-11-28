@@ -35,7 +35,7 @@ def swak_hp(
     talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
-) -> Series | None:
+) -> Series:
     """Indicator: Swiss Army Knife High-Pass Filter (SWAK_HP)"""
     # Validate Arguments
     # TA-Lib's lower limit: at length 4, cos(pi / 4) = sin(pi / 4) zeroes the denominator of ALPHA.

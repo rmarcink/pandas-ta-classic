@@ -31,7 +31,7 @@ def ssf(
     poles: Annotated[int, Bound(gt=0)] = 2,
     offset: int | None = None,
     **kwargs: Any,
-) -> Series | None:
+) -> Series:
     """Indicator: Ehlers' Super Smoother Filter (SSF)"""
     # Validate Arguments
     if poles not in (2, 3):

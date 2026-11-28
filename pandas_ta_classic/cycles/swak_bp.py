@@ -36,7 +36,7 @@ def swak_bp(
     talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
-) -> Series | None:
+) -> Series:
     """Indicator: Swiss Army Knife Band-Pass Filter (SWAK_BP)"""
     # Validate Arguments
     # TA-Lib's lower limits. They also keep the pass band's half width 4 * pi * delta / length

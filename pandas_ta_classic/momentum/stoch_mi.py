@@ -21,7 +21,7 @@ def stoch_mi(
     talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
-) -> DataFrame | None:
+) -> DataFrame:
     """Indicator: Stochastic Momentum Index (STOCH_MI)"""
     # Validate Arguments
     _windows_in_order("stoch_mi", fast=fast, slow=slow)

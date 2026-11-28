@@ -17,7 +17,7 @@ def decay(
     mode: Annotated[str, OneOf(tuple(sorted({'linear', 'exp', 'exponential'})))] = 'linear',
     offset: int | None = None,
     **kwargs: Any,
-) -> Series | None:
+) -> Series:
     """Indicator: Decay"""
     # Validate Arguments
     close = verify_series(close, length)
