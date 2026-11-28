@@ -13,15 +13,14 @@ from pandas_ta_classic.utils._njit import njit
 def _mcgd_loop(c_arr, n, c, length):
     result = np.empty(n)
     result[0] = c_arr[0]
+    # The input is positive and finite (_positive_inputs, skip_leading_nan), and each
+    # step moves at most the whole way to the price, so result[i - 1] is never 0.
     for i in range(1, n):
-        if result[i - 1] != 0:
-            denom = c * length * (c_arr[i] / result[i - 1]) ** 4
-            # At most the whole way to the price: below 1 the step overshot it,
-            # and near zero the old 1e-10 floor sent the line to inf (#345).
-            denom = max(denom, 1.0)
-            result[i] = result[i - 1] + (c_arr[i] - result[i - 1]) / denom
-        else:
-            result[i] = c_arr[i]
+        denom = c * length * (c_arr[i] / result[i - 1]) ** 4
+        # At most the whole way to the price: below 1 the step overshot it,
+        # and near zero the old 1e-10 floor sent the line to inf (#345).
+        denom = max(denom, 1.0)
+        result[i] = result[i - 1] + (c_arr[i] - result[i - 1]) / denom
     return result
 
 
