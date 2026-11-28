@@ -135,23 +135,8 @@ def _hilbert_transform_loop(close_arr: np.ndarray, m: int, ht_start: int = 12) -
         smooth_period_arr[i] = 0.33 * period[i] + 0.67 * smooth_period_arr[i - 1]
 
         # DC Phase — TA-Lib uses int(smoothPeriod + 0.5) for rounding
+        # finite: every caller skips non-finite bars (skip_leading_nan(interior=True)), as TA-Lib requires
         sp = smooth_period_arr[i]
-        if not np.isfinite(sp):
-            # A NaN in the input makes the smoothed period — and every value
-            # derived from it — undefined for this bar. TA-Lib requires
-            # NaN-free input; emit NaN rather than crash in int(nan), so the
-            # indicator propagates NaN instead of raising. The recursion
-            # recovers on the next bar (it carries the previous period
-            # forward), so only this bar is NaN, but the state it carries is
-            # perturbed and later values no longer match a NaN-free run.
-            dc_phase_arr[i] = np.nan
-            in_phase_arr[i] = np.nan
-            quad_arr[i] = np.nan
-            sine_arr[i] = np.nan
-            lead_sine_arr[i] = np.nan
-            trendline_arr[i] = np.nan
-            trend_mode_arr[i] = np.nan
-            continue
         dc_period_int = max(int(sp + 0.5), 1)
         real_part = 0.0
         imag_part = 0.0

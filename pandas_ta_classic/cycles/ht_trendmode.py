@@ -33,13 +33,9 @@ def ht_trendmode(
         result = Series(ht["trend_mode"], index=close.index)
         # TA-Lib reports 0 through its lookback of 63 bars (and any leading
         # NaN run before it).
+        # skip_leading_nan(interior=True) hands it finite bars only, so every bar has a mode.
         result.iloc[: ht["first_valid"] + 63] = 0.0
-        # Past the lookback, NaN marks bars whose trend mode is undefined
-        # because a non-finite input poisoned the recursion. Report them
-        # instead of silently turning them into 0 ("cycle mode"); fully
-        # defined input keeps the historical int dtype.
-        if result.notna().all():
-            result = result.astype(int)
+        result = result.astype(int)
 
     # Offset
     result = apply_offset(result, offset)
