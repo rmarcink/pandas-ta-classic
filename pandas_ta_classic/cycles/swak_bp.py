@@ -1,13 +1,13 @@
 # Swiss Army Knife Band-Pass Filter (SWAK_BP)
 import math
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_float, _pos_int, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, skip_leading_nan
 from pandas_ta_classic.utils._njit import fma, njit
 
 
@@ -31,9 +31,9 @@ def _swak_bp_loop(x: np.ndarray, c0: float, a1: float, a2: float) -> np.ndarray:
 @skip_leading_nan("close", interior=True)
 def swak_bp(
     close: Series,
-    length: int | None = None,
-    delta: float | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=4)] = 20,
+    delta: Annotated[float, Bound(ge=0.05)] = 0.1,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
@@ -41,19 +41,16 @@ def swak_bp(
     # Validate Arguments
     # TA-Lib's lower limits. They also keep the pass band's half width 4 * pi * delta / length
     # below a quarter turn, which needs delta < length / 8.
-    length = _pos_int(length, 20, "length", gt=4)
-    delta = _pos_float(delta, 0.1, "delta", gt=None, ge=0.05)
     if delta > 0.5:
         raise ValueError(f"swak_bp() delta must be <= 0.5, got {delta}")
     close = verify_series(close)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import SWAK_BP
 
         bp = SWAK_BP(close, length, float(delta))

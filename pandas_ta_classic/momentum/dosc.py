@@ -1,5 +1,5 @@
 # Derivative Oscillator (DOSC)
-from typing import Any
+from typing import Annotated, Any
 
 from pandas import Series
 
@@ -8,35 +8,30 @@ from pandas_ta_classic.momentum.rsi import rsi
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.sma import sma
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
 
 
 @nan_on_short_input
 def dosc(
     close: Series,
-    length: int | None = None,
-    first: int | None = None,
-    second: int | None = None,
-    signal: int | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=1)] = 14,
+    first: Annotated[int, Bound(gt=1)] = 5,
+    second: Annotated[int, Bound(gt=1)] = 3,
+    signal: Annotated[int, Bound(gt=1)] = 9,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
     """Indicator: Derivative Oscillator (DOSC)"""
     # Validate Arguments
-    length = _pos_int(length, 14, "length", gt=1)
-    first = _pos_int(first, 5, "first", gt=1)
-    second = _pos_int(second, 3, "second", gt=1)
-    signal = _pos_int(signal, 9, "signal", gt=1)
     close = verify_series(close, length + first + second + signal - 2)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import DOSC
 
         dosc = DOSC(close, length, first, second, signal)

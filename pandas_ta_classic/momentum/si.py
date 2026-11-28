@@ -1,12 +1,12 @@
 # Wilder Swing Index (SI)
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _name_tokens, _pos_float, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, nan_on_short_input
 
 
 def _swing_index(open_: Series, high: Series, low: Series, close: Series, limit: float) -> Series:
@@ -38,26 +38,24 @@ def si(
     high: Series,
     low: Series,
     close: Series,
-    limit: float | None = None,
-    talib: bool | None = None,
+    limit: Annotated[float, Bound(gt=0)] = 3.0,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
     """Indicator: Wilder Swing Index (SI)"""
     # Validate Arguments
-    limit = _pos_float(limit, 3.0, "limit")
     open_ = verify_series(open_, 2)
     high = verify_series(high, 2)
     low = verify_series(low, 2)
     close = verify_series(close, 2)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if open_ is None or high is None or low is None or close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import SI
 
         si = SI(open_, high, low, close, float(limit))

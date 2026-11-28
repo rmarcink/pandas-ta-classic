@@ -1,5 +1,5 @@
 # Swiss Army Knife Butterworth Filter (SWAK_BUTTER)
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pandas import Series
@@ -7,7 +7,7 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.cycles.swak_2php import _two_pole_alpha
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, skip_leading_nan
 from pandas_ta_classic.utils._njit import fma, njit
 
 
@@ -29,23 +29,21 @@ def _swak_butter_loop(x: np.ndarray, c0: float, a1: float, a2: float) -> np.ndar
 @skip_leading_nan("close", interior=True)
 def swak_butter(
     close: Series,
-    length: int | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=1)] = 20,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
     """Indicator: Swiss Army Knife Butterworth Filter (SWAK_BUTTER)"""
     # Validate Arguments
-    length = _pos_int(length, 20, "length", gt=1)
     close = verify_series(close)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import SWAK_BUTTER
 
         butter = SWAK_BUTTER(close, length)

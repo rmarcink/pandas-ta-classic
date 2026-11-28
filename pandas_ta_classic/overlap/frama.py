@@ -1,12 +1,12 @@
 # Fractal Adaptive Moving Average (FRAMA)
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
 
 
@@ -26,26 +26,24 @@ def _frama_loop(price: np.ndarray, alpha: np.ndarray, start: int) -> np.ndarray:
 def frama(
     high: Series,
     low: Series,
-    length: int | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=1)] = 16,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
     """Indicator: Fractal Adaptive Moving Average (FRAMA)"""
     # Validate Arguments
-    length = _pos_int(length, 16, "length", gt=1)
     if length % 2:
         raise ValueError(f"frama() length must be an even integer, got {length}")
     high = verify_series(high, length + 1)
     low = verify_series(low, length + 1)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if high is None or low is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import FRAMA
 
         frama = FRAMA(high, low, length)

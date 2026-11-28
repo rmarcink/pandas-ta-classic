@@ -1,5 +1,5 @@
 # Premier Stochastic Oscillator (PSO)
-from typing import Any
+from typing import Annotated, Any
 
 import numpy as np
 from pandas import Series
@@ -7,7 +7,7 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
 
 
 @nan_on_short_input
@@ -15,28 +15,25 @@ def pso(
     high: Series,
     low: Series,
     close: Series,
-    length: int | None = None,
-    smooth: int | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=0)] = 8,
+    smooth: Annotated[int, Bound(gt=0)] = 5,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> Series | None:
     """Indicator: Premier Stochastic Oscillator (PSO)"""
     # Validate Arguments
-    length = _pos_int(length, 8, "length")
-    smooth = _pos_int(smooth, 5, "smooth")
     _length = length + 2 * (smooth - 1)
     high = verify_series(high, _length)
     low = verify_series(low, _length)
     close = verify_series(close, _length)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if high is None or low is None or close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import PSO
 
         pso = PSO(high, low, close, length, smooth)
