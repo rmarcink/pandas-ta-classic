@@ -29,9 +29,6 @@ def pso(
     close = verify_series(close, _length)
     offset = get_offset(offset)
 
-    if high is None or low is None or close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import PSO
@@ -43,9 +40,7 @@ def pso(
         # A window with no range puts the close in the middle (50), as TA-Lib's PSO does.
         stoch_k = (100 * (close - lowest) / window_range.where(window_range != 0)).mask(window_range == 0, 50.0)
         smoothed = ema(0.1 * (stoch_k - 50), smooth)
-        smoothed = None if smoothed is None else ema(smoothed, smooth)
-        if smoothed is None:
-            return None
+        smoothed = ema(smoothed, smooth)
         growth = np.exp(smoothed)
         pso = (growth - 1) / (growth + 1)
 

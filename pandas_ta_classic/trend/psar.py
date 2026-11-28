@@ -86,9 +86,6 @@ def psar(
     low = verify_series(low)
     offset = get_offset(offset)
 
-    if high is None or low is None:
-        return None
-
     # Falling if the first NaN -DM is positive
     falling = _psar_falling(high.iloc[:2], low.iloc[:2]) if len(high) > 1 else False
     if falling:
@@ -100,8 +97,6 @@ def psar(
 
     if close is not None:
         close = verify_series(close)
-        if close is None:
-            return None
         sar = close.iloc[0]
 
     # Calculate Result

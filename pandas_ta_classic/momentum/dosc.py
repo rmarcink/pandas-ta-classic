@@ -27,9 +27,6 @@ def dosc(
     close = verify_series(close, length + first + second + signal - 2)
     offset = get_offset(offset)
 
-    if close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import DOSC
@@ -37,11 +34,9 @@ def dosc(
         dosc = DOSC(close, length, first, second, signal)
     else:
         rsi_ = rsi(close, length)
-        smoothed = None if rsi_ is None else ema(rsi_, first)
-        smoothed = None if smoothed is None else ema(smoothed, second)
-        signal_ = None if smoothed is None else sma(smoothed, signal)
-        if smoothed is None or signal_ is None:
-            return None
+        smoothed = ema(rsi_, first)
+        smoothed = ema(smoothed, second)
+        signal_ = sma(smoothed, signal)
         dosc = smoothed - signal_
 
     # Offset

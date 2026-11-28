@@ -31,9 +31,6 @@ def stoch_mi(
     close = verify_series(close, _length)
     offset = get_offset(offset)
 
-    if high is None or low is None or close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import SMI
@@ -44,17 +41,13 @@ def stoch_mi(
         lowest = low.rolling(length).min()
         # The slow EMA first, then the fast one, as TA-Lib's SMI: the order decides the seeds.
         distance = ema(close - 0.5 * (highest + lowest), slow)
-        distance = None if distance is None else ema(distance, fast)
+        distance = ema(distance, fast)
         half_range = ema(highest - lowest, slow)
-        half_range = None if half_range is None else ema(half_range, fast)
-        if distance is None or half_range is None:
-            return None
+        half_range = ema(half_range, fast)
         half_range = 0.5 * half_range
         # A window that never had a range reads 0, as TA-Lib's SMI does.
         smi = (100 * distance / half_range.where(half_range > 0)).mask(half_range <= 0, 0.0)
         smi_signal = ema(smi, signal)
-        if smi_signal is None:
-            return None
 
     # Offset
     smi, smi_signal = apply_offset([smi, smi_signal], offset)

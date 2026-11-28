@@ -27,9 +27,6 @@ def choptr(
     close = verify_series(close, length + 1)
     offset = get_offset(offset)
 
-    if high is None or low is None or close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import CHOPTR
@@ -40,8 +37,6 @@ def choptr(
         true_high = np.fmax(high, prev_close).mask(prev_close.isna())
         true_low = np.fmin(low, prev_close).mask(prev_close.isna())
         tr = true_range(high, low, close)
-        if tr is None:
-            return None
         tr_sum = tr.rolling(length).sum()
         box = true_high.rolling(length).max() - true_low.rolling(length).min()
         # The box spans every true range in it, so it is zero only where they all are:

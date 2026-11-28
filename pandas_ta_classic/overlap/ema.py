@@ -24,9 +24,6 @@ def ema(
     close = verify_series(close, length)
     offset = get_offset(offset)
 
-    if close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib and not adjust and sma:
         from talib import EMA
@@ -126,25 +123,23 @@ def _ema_chain(close: Series, length: int, depth: int, **kwargs):
 
     Returns
     -------
-    list of pd.Series or None
+    list of pd.Series
         The ``depth`` EMA results in order (e1, e2, …).  Each result
-        retains the full index of the original *close*.  Returns *None*
-        if any intermediate EMA call fails.
+        retains the full index of the original *close*.  Once a stage is
+        all NaN, every later stage is that same all-NaN Series.
     """
     results = []
     feed = close
     start = 0  # position of feed's first row in close
     for _ in range(depth):
         e = ema(close=feed, length=length, talib=False, **kwargs)
-        if e is None:
-            return None
         # Each stage is fed a trimmed series, so pad it back before handing it
         # back: callers combine the stages arithmetically and expect close's index.
         results.append(pad_positions(e, close.index, np.arange(start, close.size)))
         # Strip leading NaN so the next EMA seeds at the right bar.
         valid = e.notna().to_numpy()
         if not valid.any():
-            return results  # all-NaN — caller can check
+            return results + [results[-1]] * (depth - len(results))
         start += int(valid.argmax())
         feed = e.iloc[int(valid.argmax()) :]
     return results

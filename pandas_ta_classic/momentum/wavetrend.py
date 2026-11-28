@@ -30,9 +30,6 @@ def wavetrend(
     close = verify_series(close, _length)
     offset = get_offset(offset)
 
-    if high is None or low is None or close is None:
-        return None
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import WAVETREND
@@ -41,15 +38,11 @@ def wavetrend(
     else:
         typical = (high + low + close) / 3
         esa = ema(typical, channel)
-        deviation = None if esa is None else ema((typical - esa).abs(), channel)
-        if esa is None or deviation is None:
-            return None
+        deviation = ema((typical - esa).abs(), channel)
         # A price that never left its average has no deviation: CI reads 0, as TA-Lib's WAVETREND does.
         ci = ((typical - esa) / (0.015 * deviation.where(deviation != 0))).mask(deviation == 0, 0.0)
         wt = ema(ci, average)
-        wt_signal = None if wt is None else sma(wt, signal)
-        if wt is None or wt_signal is None:
-            return None
+        wt_signal = sma(wt, signal)
 
     # Offset
     wt, wt_signal = apply_offset([wt, wt_signal], offset)
