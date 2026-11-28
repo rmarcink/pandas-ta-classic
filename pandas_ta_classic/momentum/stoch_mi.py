@@ -1,12 +1,12 @@
 # Stochastic Momentum Index (STOCH_MI)
-from typing import Any
+from typing import Annotated, Any
 
 from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input
 
 
 @nan_on_short_input
@@ -14,33 +14,28 @@ def stoch_mi(
     high: Series,
     low: Series,
     close: Series,
-    length: int | None = None,
-    fast: int | None = None,
-    slow: int | None = None,
-    signal: int | None = None,
-    talib: bool | None = None,
+    length: Annotated[int, Bound(gt=1)] = 13,
+    fast: Annotated[int, Bound(gt=1)] = 2,
+    slow: Annotated[int, Bound(gt=1)] = 25,
+    signal: Annotated[int, Bound(gt=1)] = 9,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame | None:
     """Indicator: Stochastic Momentum Index (STOCH_MI)"""
     # Validate Arguments
-    length = _pos_int(length, 13, "length", gt=1)
-    fast = _pos_int(fast, 2, "fast", gt=1)
-    slow = _pos_int(slow, 25, "slow", gt=1)
     _windows_in_order("stoch_mi", fast=fast, slow=slow)
-    signal = _pos_int(signal, 9, "signal", gt=1)
     _length = length + fast + slow + signal - 3
     high = verify_series(high, _length)
     low = verify_series(low, _length)
     close = verify_series(close, _length)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if high is None or low is None or close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import SMI
 
         smi, smi_signal = SMI(high, low, close, length, fast, slow, signal)

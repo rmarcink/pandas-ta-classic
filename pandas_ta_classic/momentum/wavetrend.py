@@ -1,5 +1,5 @@
 # WaveTrend Oscillator (WAVETREND)
-from typing import Any
+from typing import Annotated, Any
 
 from pandas import DataFrame, Series
 
@@ -7,7 +7,7 @@ from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.sma import sma
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import _bool_param, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
 
 
 @nan_on_short_input
@@ -15,30 +15,26 @@ def wavetrend(
     high: Series,
     low: Series,
     close: Series,
-    channel: int | None = None,
-    average: int | None = None,
-    signal: int | None = None,
-    talib: bool | None = None,
+    channel: Annotated[int, Bound(gt=1)] = 10,
+    average: Annotated[int, Bound(gt=0)] = 21,
+    signal: Annotated[int, Bound(gt=0)] = 4,
+    talib: Annotated[bool, Flag()] = False,
     offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame | None:
     """Indicator: WaveTrend Oscillator (WAVETREND)"""
     # Validate Arguments
-    channel = _pos_int(channel, 10, "channel", gt=1)
-    average = _pos_int(average, 21, "average")
-    signal = _pos_int(signal, 4, "signal")
     _length = 2 * channel + average + signal - 3
     high = verify_series(high, _length)
     low = verify_series(low, _length)
     close = verify_series(close, _length)
     offset = get_offset(offset)
-    mode_talib = _bool_param(talib, False, "talib")
 
     if high is None or low is None or close is None:
         return None
 
     # Calculate Result
-    if Imports["talib"] and mode_talib:
+    if Imports["talib"] and talib:
         from talib import WAVETREND
 
         wt, wt_signal = WAVETREND(high, low, close, channel, average, signal)
