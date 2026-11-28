@@ -538,7 +538,8 @@ def nan_on_short_input(fn: Callable) -> Callable:
     first call and gets the same all-NaN (zero-row) result.
 
     No call returns None: a required parameter passed as None raises
-    ValueError naming it, on every call, inner ones too.
+    ValueError naming it, on every call, inner ones too, and the return
+    annotations, which mypy checks, leave the indicator body no None to return.
     """
     sig = inspect.signature(fn)
     # The keyword check runs here because this is the one place that knows a call is
@@ -601,18 +602,12 @@ def nan_on_short_input(fn: Callable) -> Callable:
             if (args[index] if index < len(args) else kwargs.get(name, _UNSET)) is None:
                 raise ValueError(f"{fn.__name__}() requires {name!r}, got None")
 
-    def run(args: tuple, kwargs: dict) -> Any:
-        result = fn(*args, **kwargs)
-        if result is None:  # a short input raises _ShortInput; None is a bug in the indicator
-            raise TypeError(f"{fn.__name__}() returned None")
-        return result
-
     @functools.wraps(fn)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         if _OUTER_INDICATOR.get() is not None:
             args, kwargs = resolve(args, kwargs)
             require(args, kwargs)
-            return run(args, kwargs)
+            return fn(*args, **kwargs)
         if static is not None:
             check_keywords(fn, static, sig, args, kwargs)
         token = _OUTER_INDICATOR.set(fn.__name__)
@@ -628,14 +623,12 @@ def nan_on_short_input(fn: Callable) -> Callable:
             else:
                 _require_shared_index(fn.__name__, sig, args, kwargs)
                 try:
-                    return run(args, kwargs)
+                    return fn(*args, **kwargs)
                 except _ShortInput:
                     pass
             bound = sig.bind(*args, **kwargs)
             series = {k: v for k, v in bound.arguments.items() if isinstance(v, Series)}
-            all_series = _bound_series(bound.arguments)
-            if not all_series:  # verify_series raised for a Series it was given, so one is bound
-                raise TypeError(f"{fn.__name__}() got no Series argument")
+            all_series = _bound_series(bound.arguments)  # verify_series raised for one of them
             # results align to close, like a normal result; otherwise to the first Series
             first = series.get("close", all_series[0])
             numbers = [
@@ -653,7 +646,7 @@ def nan_on_short_input(fn: Callable) -> Callable:
                 with warnings.catch_warnings():  # the caller's call already warned; the probe must not repeat it
                     warnings.simplefilter("ignore")
                     try:
-                        template = run(bound.args, bound.kwargs)
+                        template = fn(*bound.args, **bound.kwargs)
                     except _ShortInput:
                         continue
                 return _nan_like(template, first.index, rows)
