@@ -14,12 +14,12 @@ Two tables pin the two outcomes on a 3-row OHLCV frame:
 
 ``RETURNS_SERIES``
     The indicator either has no window parameter (elementwise transforms such as
-    ``hl2``, ``ohlc4``, ``bop``) or its default window is <= 3, so 3 rows is
-    enough to compute real values.
-
-    ``cdl_pattern`` belongs here because its native sub-patterns need only a few
-    bars; the ones that need more (``doji``, window 10) are skipped rather than
-    returned as columns.
+    ``hl2``, ``ohlc4``, ``bop``), or one of its columns has its first value
+    within 3 rows (``thermo``, ``rainbow``'s shortest ribbon, a recursion that
+    publishes its seed on bar 0, a candle pattern, which reads 0 on its warm-up
+    bars), so 3 rows read what the same rows read in a longer input
+    (``test_the_shortest_input_reads_what_the_long_input_reads`` in
+    ``test_lookahead.py`` checks the values).
 
 A required Series passed as ``None`` is no input rather than short input: it
 raises ``ValueError`` naming the parameter. No indicator returns ``None``.
@@ -77,7 +77,6 @@ RETURNS_ALL_NAN = frozenset(
         "alma",
         "amat",
         "ao",
-        "aobv",
         "apo",
         "aroon",
         "atr",
@@ -87,7 +86,6 @@ RETURNS_ALL_NAN = frozenset(
         "bias",
         "brar",
         "cci",
-        "cdl_doji",
         "cdl_z",
         "ce",
         "cfo",
@@ -102,7 +100,6 @@ RETURNS_ALL_NAN = frozenset(
         "crsi",
         "cti",
         "cvi",
-        "decay",
         "dema",
         "dm",
         "donchian",
@@ -111,7 +108,6 @@ RETURNS_ALL_NAN = frozenset(
         "dsp",
         "dx",
         "ebsw",
-        "edecay",
         "efi",
         "ema",
         "entropy",
@@ -139,7 +135,6 @@ RETURNS_ALL_NAN = frozenset(
         "linregangle",
         "linregintercept",
         "linregslope",
-        "lrsi",
         "macd",
         "macdext",
         "macdfix",
@@ -147,7 +142,6 @@ RETURNS_ALL_NAN = frozenset(
         "massi",
         "mavp",
         "maxindex",
-        "mcgd",
         "md",
         "median",
         "mfi",
@@ -172,7 +166,6 @@ RETURNS_ALL_NAN = frozenset(
         "qqe",
         "qstick",
         "quantile",
-        "rainbow",
         "rma",
         "roc",
         "rocp",
@@ -194,7 +187,6 @@ RETURNS_ALL_NAN = frozenset(
         "smi",
         "squeeze",
         "squeeze_pro",
-        "ssf",
         "stc",
         "stderr",
         "stdev",
@@ -206,7 +198,6 @@ RETURNS_ALL_NAN = frozenset(
         "swma",
         "t3",
         "tema",
-        "thermo",
         "trima",
         "trix",
         "trixh",
@@ -237,19 +228,23 @@ RETURNS_SERIES = frozenset(
     {
         "acos",
         "ad",
+        "aobv",
         "asi",
         "asin",
         "atan",
         "avgprice",
         "bop",
+        "cdl_doji",
         "cdl_inside",
         "cdl_pattern",
         "ceil",
         "cos",
         "cosh",
         "cpr",
+        "decay",
         "decreasing",
         "drawdown",
+        "edecay",
         "emv",
         "exp",
         "floor",
@@ -269,8 +264,10 @@ RETURNS_SERIES = frozenset(
         "ln",
         "log10",
         "log_return",
+        "lrsi",
         "mama",
         "marketfi",
+        "mcgd",
         "medprice",
         "midpoint",
         "midprice",
@@ -286,12 +283,14 @@ RETURNS_SERIES = frozenset(
         "pvol",
         "pvr",
         "pvt",
+        "rainbow",
         "sarext",
         "si",
         "sin",
         "sinh",
         "slope",
         "sqrt",
+        "ssf",
         "swak_2php",
         "swak_bp",
         "swak_butter",
@@ -300,6 +299,7 @@ RETURNS_SERIES = frozenset(
         "tan",
         "tanh",
         "td_seq",
+        "thermo",
         "todeg",
         "torad",
         "tos_stdevall",
@@ -360,20 +360,22 @@ def test_short_input_returns_all_nan(name: str, caplog: pytest.LogCaptureFixture
 
 
 @pytest.mark.parametrize("extra", ["osc", "ma1_ma2"])
-def test_short_series_passed_through_kwargs_still_returns_all_nan(extra: str) -> None:
+def test_short_series_passed_through_kwargs_read_as_in_a_longer_input(extra: str) -> None:
     """``stc`` takes ``ma1``/``ma2``/``osc`` through **kwargs.
 
-    The shape-learning call must replace those too: keeping the caller's short
-    series made it fail for the same reason the real call did, so the contract
-    handed back None instead of an all-NaN result.
+    The NaN rows put in front of a short input go into those too: keeping the caller's short
+    series as it was failed for the same reason the real call did. The MACD column is the
+    oscillator passed in, so it has values on 3 rows, as on the first 3 rows of a longer input.
     """
-    close = _short_frame()["close"]
-    kwargs = {"osc": close} if extra == "osc" else {"ma1": close, "ma2": close}
-    result = ta.stc(close, **kwargs)
-    assert isinstance(result, pd.DataFrame)
+    long = get_sample_data()["close"].iloc[:_N_LONG]
+    close = long.iloc[:_N_SHORT]
+
+    def series(source: pd.Series) -> dict:
+        return {"osc": source} if extra == "osc" else {"ma1": source, "ma2": source}
+
+    result = ta.stc(close, **series(close))
     assert list(result.columns) == ["STC_10_12_26_0.5", "STCmacd_10_12_26_0.5", "STCstoch_10_12_26_0.5"]
-    assert result.index.equals(close.index)
-    assert result.isna().all().all()
+    pd.testing.assert_frame_equal(result, ta.stc(long, **series(long)).iloc[:_N_SHORT])
 
 
 @pytest.mark.parametrize("name", sorted(RETURNS_SERIES))
@@ -384,17 +386,13 @@ def test_short_input_returns_result(name: str) -> None:
     assert isinstance(result, (pd.Series, pd.DataFrame, tuple))
 
 
-def test_cdl_pattern_skips_uncomputable_subpatterns() -> None:
-    """``cdl_pattern`` drops sub-patterns it cannot compute rather than raising.
-
-    ``cdl_doji`` needs 10 rows, so a 3-row frame is too short for it; its
-    ``None`` used to trigger ``AttributeError: 'NoneType' object has no attribute 'name'``.
-    """
+def test_cdl_pattern_on_fewer_bars_than_a_window() -> None:
+    """``cdl_doji`` needs 10 rows for its average; on 3 it reads 0, as on the first 3 rows of a
+    longer input (it was skipped, and before that its None raised AttributeError)."""
     result = _call("cdl_pattern")
-    assert isinstance(result, pd.DataFrame)
-    # the column is CDL_DOJI_10_0.1: checking for "CDL_DOJI_10" could never fail
-    assert not any(column.startswith("CDL_DOJI_") for column in result.columns), list(result.columns)
-    assert "CDL_INSIDE" in result.columns
+    full = _call("cdl_pattern", _N_LONG)
+    assert "CDL_DOJI_10_0.1" in result.columns and "CDL_INSIDE" in result.columns
+    pd.testing.assert_frame_equal(result, full.iloc[:_N_SHORT])
 
 
 def test_tables_cover_every_indicator() -> None:

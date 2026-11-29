@@ -7,7 +7,6 @@ from pandas import DataFrame, Series
 
 import pandas_ta_classic as pandas_ta
 from pandas_ta_classic.candles._cdl_math import CANDLE_DEFAULTS, CandleArrays, CandleSetting, RangeType, candle_average, candle_avg_period
-from tests.assertions import assert_all_nan
 from tests.config import get_sample_data
 
 try:
@@ -599,16 +598,13 @@ class TestCdlPatternShortInput:
         result = pandas_ta.cdl_pattern(self.open_, self.high, self.low, self.close)
         assert isinstance(result, pd.DataFrame)
 
-    def test_uncomputable_subpattern_is_skipped(self):
-        """doji needs 10 rows, so its column is absent rather than fatal."""
-        result = pandas_ta.cdl_pattern(self.open_, self.high, self.low, self.close)
-        assert "CDL_DOJI_10" not in result.columns
-        assert "CDL_INSIDE" in result.columns
-
-    def test_named_uncomputable_pattern_returns_none(self):
-        """Asking only for a pattern that cannot be computed yields None."""
-        result = pandas_ta.cdl_pattern(self.open_, self.high, self.low, self.close, name="doji")
-        assert_all_nan(result)
+    def test_a_pattern_on_fewer_bars_than_its_window_reads_its_warm_up(self):
+        """doji needs 10 rows for its average; on 3 it reads 0, as the first 3 rows of a longer input do."""
+        df = get_sample_data()
+        for name in ("doji", None):
+            short = pandas_ta.cdl_pattern(self.open_, self.high, self.low, self.close, name=name or "all")
+            full = pandas_ta.cdl_pattern(df["open"], df["high"], df["low"], df["close"], name=name or "all")
+            pd.testing.assert_frame_equal(short, full.iloc[:3])
 
     def test_accessor_path_does_not_raise(self):
         """The same call through df.ta.cdl_pattern() is fixed as well."""
