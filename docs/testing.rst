@@ -114,7 +114,7 @@ windows, one value apart and bisected to adjacent floats, on which TA-Lib's
 pattern fires on one and not on the other, so a threshold one ulp off or
 ``<`` for ``<=`` is caught. ``generate_candle_boundaries.py`` builds them and
 keeps the fewest that kill the mutants (``tools/mutate.py``) the tapes leave
-alive; TA-Lib's output is frozen in ``tests/fixtures/candle_boundaries.json``.
+alive, and one pair for every pattern; TA-Lib's output is frozen in ``tests/fixtures/candle_boundaries.json``.
 
 For indicators neither library covers, ``test_reference_ports.py`` compares
 against independent ports of the cited definitions (see *Reference ports*

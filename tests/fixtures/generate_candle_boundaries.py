@@ -19,6 +19,8 @@ builds the bars that decide those:
    smallest set of cases that kills every mutant any case kills is kept,
    each with the case on the other side of its flip, so the fixture holds
    pairs: the pattern fires on one bar of a pair and not on the other.
+   Every pattern keeps at least one pair, also one whose mutants the tapes
+   all kill.
 
 A case on which the native pattern disagrees with TA-Lib is not used to
 kill mutants; one pair of each such pattern is kept and marked ``known``,
@@ -157,7 +159,8 @@ def _candidates(pattern: str, sources, tapes) -> list[dict]:
                         prev = moved
     seen, cases = set(), []
     for bars, grp, side, what in found:
-        if bars.tobytes() not in seen:
+        # a case on the flip is kept even when another flip reached the same bars: dropping it lost its pair
+        if side in ("before", "after") or bars.tobytes() not in seen:
             seen.add(bars.tobytes())
             cases.append({"bars": bars, "expected": fn(bars[0], bars[1], bars[2], bars[3]).astype(float), "group": grp, "side": side, "what": what})
     return cases
@@ -231,6 +234,11 @@ def _select(pattern: str, cases: list[dict], tapes: list[dict], pool) -> tuple[l
     if known:
         grp = cases[known[0]]["group"]
         picked |= {m for m, c in enumerate(cases) if c["group"] == grp and c["side"] in ("before", "after")}
+    # Every pattern keeps at least one pair on its threshold, also when the tapes kill all its mutants,
+    # so a pattern added later is covered from the start and the test can require it.
+    if not any(cases[n]["side"] in ("before", "after") for n in picked):
+        grp = next(c["group"] for n, c in usable if c["side"] == "before")
+        picked |= {m for m, c in enumerate(cases) if c["group"] == grp and c["side"] in ("before", "after")}
     return sorted(picked), known
 
 
@@ -248,7 +256,7 @@ def main() -> None:
             picked, known = _select(pattern, cases, tapes[pattern], pool)
             for n in picked:
                 c = cases[n]
-                row = {"pattern": pattern, "side": c["side"], "what": c["what"]}
+                row = {"pattern": pattern, "pair": c["group"], "side": c["side"], "what": c["what"]}
                 row.update({k: c["bars"][i].tolist() for i, k in enumerate(("open", "high", "low", "close"))})
                 row["expected"] = c["expected"].astype(int).tolist()
                 if n in known:

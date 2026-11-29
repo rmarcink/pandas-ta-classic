@@ -21,6 +21,7 @@ import pandas_ta_classic as ta
 
 _FIXTURE = json.loads((Path(__file__).parents[1] / "fixtures" / "candle_boundaries.json").read_text(encoding="utf-8"))
 CASES = _FIXTURE["cases"]
+NO_TWIN = {"inside": "TA-Lib has no CDLINSIDE"}
 
 # Patterns the generator found native to differ from TA-Lib on (cases marked "known"), with the reason.
 # morningstar and morningdojistar were here until the bullish penetration line was rounded once (fma).
@@ -33,6 +34,17 @@ def _params():
         marks = [pytest.mark.xfail(strict=True, reason=KNOWN[case["pattern"]])] if case.get("known") else []
         rows.append(pytest.param(case, id=f"{case['pattern']}-{n}-{case['side'].replace(' ', '_')}", marks=marks))
     return rows
+
+
+def test_every_pattern_has_a_pair_on_its_threshold():
+    """Each pattern with a TA-Lib counterpart has a pair of windows that TA-Lib decides apart on the last
+    bar, so a new pattern fails here until the fixture is regenerated with it."""
+    pairs: dict[tuple[str, int], dict[str, int]] = {}
+    for case in CASES:
+        if case["side"] in ("before", "after"):
+            pairs.setdefault((case["pattern"], case["pair"]), {})[case["side"]] = case["expected"][-1]
+    decided = {pattern for (pattern, _), sides in pairs.items() if len(sides) == 2 and sides["before"] != sides["after"]}
+    assert sorted(set(ta.ALL_PATTERNS) - decided) == sorted(NO_TWIN)
 
 
 def test_the_known_differences_are_listed():
