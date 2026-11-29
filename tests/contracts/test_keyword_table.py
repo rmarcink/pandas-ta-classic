@@ -37,10 +37,14 @@ def _scan(fn) -> tuple[frozenset, bool]:
     does not fill itself (``ema(close, length=fast, **kwargs)`` passes ``talib``
     on, not ``close`` or ``length``).
     """
+    # a pure indicator's exit stage reads options too (signal_columns -> attach_signals)
+    forwards = getattr(getattr(fn, "__pure_finish__", None), "forwards", None)
     fn = inspect.unwrap(fn)
     source = textwrap.dedent(inspect.getsource(fn))
     names = {a or b for a, b in _KWARG_READ.findall(source)}
     via_ma = False
+    if forwards is not None:
+        names |= _scan(forwards)[0]
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Call):
             continue

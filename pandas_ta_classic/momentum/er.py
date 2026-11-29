@@ -3,23 +3,21 @@ from typing import Annotated, Any
 
 from pandas import DataFrame, Series
 
-from pandas_ta_classic.utils import degenerate_div, get_drift, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
-from pandas_ta_classic.utils._signals import attach_signals
+from pandas_ta_classic.utils import degenerate_div, get_drift
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
+from pandas_ta_classic.utils._signals import signal_columns
 
 
 @nan_on_short_input
+@pure(finish=signal_columns(0.8, 0.2))
 def er(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series | DataFrame:
     """Indicator: Efficiency Ratio (ER)"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
     drift = get_drift(drift)
 
     # Calculate Result
@@ -33,13 +31,10 @@ def er(
     denominator = abs_volatility.rolling(window=length).sum()
     er = degenerate_div(abs_diff, denominator)
 
-    # Name it here: the signal columns take their names from it, and `.name`
-    # survives the shift while a custom attribute such as `.category` does not.
+    # Name it here: the signal columns take their names from it.
     er.name = f"ER_{length}"
 
-    # attach_signals owns the order of the remaining steps (signals off the
-    # unoffset series, one shift, then the fill over every column).
-    return attach_signals(er, category="momentum", offset=offset, kwargs=kwargs, xa_default=0.8, xb_default=0.2)
+    return er
 
 
 er.__doc__ = """Efficiency Ratio (ER)

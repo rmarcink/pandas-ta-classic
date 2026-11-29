@@ -1,5 +1,6 @@
 import math
 import sys
+from collections.abc import Callable
 from numbers import Real
 from typing import Any
 
@@ -402,3 +403,18 @@ def lag(
     result.name = f"LAG_{period}"
     result.category = "utility"
     return result
+
+
+def signal_columns(xa_default: float = 80, xb_default: float = 20) -> Callable:
+    """Exit stage of a ``pure`` indicator with signal columns (``@pure(finish=signal_columns())``).
+
+    The body returns the named indicator; :func:`attach_signals` then adds the
+    signal columns on request, offsets once and fills, the 0/1 signal columns
+    with 0. *xa_default*/*xb_default* are the default thresholds.
+    """
+
+    def finish(result: Series, *, category: str, offset: int, kwargs: dict[str, Any]) -> Series | DataFrame:
+        return attach_signals(result, category=category, offset=offset, kwargs=kwargs, xa_default=xa_default, xb_default=xb_default)
+
+    finish.forwards = attach_signals  # type: ignore[attr-defined]  # the options it reads, for the keyword scans
+    return finish

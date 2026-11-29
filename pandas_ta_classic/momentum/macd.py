@@ -6,13 +6,7 @@ from pandas import DataFrame, Series, concat
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    signals,
-    verify_series,
-)
+from pandas_ta_classic.utils import signals
 from pandas_ta_classic.utils._core import (
     Bound,
     Flag,
@@ -20,7 +14,9 @@ from pandas_ta_classic.utils._core import (
     _bool_param,
     _on_valid_rows,
     _windows_in_order,
+    lines_then_signals,
     nan_on_short_input,
+    pure,
     skip_leading_nan,
 )
 from pandas_ta_classic.utils._njit import njit
@@ -62,20 +58,18 @@ def _ema_loop(arr, result, seed_end, k):
 
 @nan_on_short_input
 @skip_leading_nan("close", interior=True)
+@pure(finish=lines_then_signals(3))
 def macd(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
     slow: Annotated[int, Bound(gt=0)] = 26,
     signal: Annotated[int, Bound(gt=0)] = 9,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(asmode=Flag(False), signal_indicators=Flag(False))],
 ) -> DataFrame:
     """Indicator: Moving Average, Convergence/Divergence (MACD)"""
     # Validate arguments
     _windows_in_order("macd", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow, signal))
-    offset = get_offset(offset)
 
     as_mode = kwargs.pop("asmode")
 
@@ -106,17 +100,13 @@ def macd(
         signalma = _on_valid_rows(macd, lambda s: ema(close=s, length=signal))
         histogram = macd - signalma
 
-    # Name them here: the signals below take their column names from these, and
-    # `.name` survives the shift while a custom attribute such as `.category`
-    # does not.
+    # Name them here: the signals below take their column names from these.
     _asmode = "AS" if as_mode else ""
     _props = f"_{fast}_{slow}_{signal}"
     macd.name = f"MACD{_asmode}{_props}"
     histogram.name = f"MACD{_asmode}h{_props}"
     signalma.name = f"MACD{_asmode}s{_props}"
 
-    # The signals read the unoffset, unfilled lines and are offset once, inside
-    # signals(). Reading the shifted lines shifted them a second time.
     signal_indicators = kwargs.pop("signal_indicators")
     # Read each option once and give it to both signal sets. Popping it inside
     # the first signals() call left the MACD-line signals with the defaults.
@@ -130,7 +120,7 @@ def macd(
         "xserie_a": kwargs.pop("xserie_a", None),
         "xserie_b": kwargs.pop("xserie_b", None),
         "cross_series": _bool_param(kwargs.pop("cross_series", None), True, "cross_series"),
-        "offset": offset,
+        "offset": 0,
     }
     for label in ("xa", "xb"):
         if signal_kwargs[label] is not None:
@@ -148,34 +138,10 @@ def macd(
             signals(indicator=macd, cross_values=cross_values_macd, **signal_kwargs),
         ]
 
-    # Offset
-    macd, histogram, signalma = apply_offset([macd, histogram, signalma], offset)
-
-    # Categorize it
-    macd.category = histogram.category = signalma.category = "momentum"
-
-    # Prepare DataFrame to return
-    data = {macd.name: macd, histogram.name: histogram, signalma.name: signalma}
-    df = DataFrame(data)
-    df.name = f"MACD{_asmode}{_props}"
-    df.category = macd.category
-
+    df = DataFrame({macd.name: macd, histogram.name: histogram, signalma.name: signalma})
     if signal_frames:
-        # The fill runs last. fillna fills the three lines with the caller's
-        # value; the 0/1 signal columns fill with 0 (their "no signal" value)
-        # instead. fill_method runs over every column, after the concat.
-        apply_fill(df, **kwargs)
-        signal_kwargs = {"fillna": 0} if "fillna" in kwargs else {}
-        if "fill_method" in kwargs:
-            signal_kwargs["fill_method"] = kwargs["fill_method"]
-        for frame in signal_frames:
-            apply_fill(frame, **signal_kwargs)
-        name, category = df.name, df.category
         df = concat([df, *signal_frames], axis=1)
-        # concat builds a new frame, so the name and category are set on it
-        df.name, df.category = name, category
-    else:
-        apply_fill(df, **kwargs)
+    df.name = f"MACD{_asmode}{_props}"
 
     return df
 

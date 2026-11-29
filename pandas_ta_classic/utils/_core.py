@@ -650,7 +650,7 @@ def nan_on_short_input(fn: Callable) -> Callable:
     return wrapper
 
 
-def pure(fn: Callable | None = None, *, offset: bool = True) -> Callable:
+def pure(fn: Callable | None = None, *, offset: bool = True, finish: Callable | None = None) -> Callable:
     """Experimental: run an indicator body that only computes.
 
     The body takes no ``offset`` and reads no ``fillna``/``fill_method``; its
@@ -663,9 +663,14 @@ def pure(fn: Callable | None = None, *, offset: bool = True) -> Callable:
     Place it directly above the body, below ``nan_on_short_input`` and
     ``skip_leading_nan``: the fill runs before the leading NaN rows are padded
     back, as the body's own ``apply_fill`` did.
+
+    *finish* replaces the offset and the fill when the result needs more than
+    one fill over every column: ``finish(result, category=..., offset=...,
+    kwargs=...)`` gets the body's named result, the resolved offset and the
+    caller's options, fill included (``signal_columns()`` in ``utils/_signals.py``).
     """
     if fn is None:  # @pure(offset=False): an indicator that never took an offset (vp)
-        return functools.partial(pure, offset=offset)
+        return functools.partial(pure, offset=offset, finish=finish)
     body = inspect.signature(fn)
     if "offset" in body.parameters:
         raise TypeError(f"{fn.__name__}(): a pure body takes no offset")
@@ -690,13 +695,39 @@ def pure(fn: Callable | None = None, *, offset: bool = True) -> Callable:
             if name in kwargs:
                 kwargs[name] = verify_series(kwargs[name])
         result = fn(**kwargs)
+        if finish is not None:
+            return finish(result, category=category, offset=shift, kwargs={**kwargs, **fill})
         name = result.name  # a DataFrame's name is a custom attribute, which shift() drops
         result = apply_fill(apply_offset(result, shift), **fill)
         result.name, result.category = name, category
         return result
 
     wrapper.__signature__ = public  # type: ignore[attr-defined]
+    wrapper.__pure_finish__ = finish  # type: ignore[attr-defined]  # the keyword scans follow it
     return wrapper
+
+
+def lines_then_signals(lines: int) -> Callable:
+    """Exit stage of a ``pure`` indicator whose result holds lines, then 0/1 signal columns.
+
+    ``@pure(finish=lines_then_signals(3))``: the whole result is offset once;
+    ``fillna`` fills the first *lines* columns with the caller's value and the
+    signal columns after them with 0, their "no signal" value; ``fill_method``
+    then runs over every column.
+    """
+
+    def finish(result: DataFrame, *, category: str, offset: int, kwargs: dict[str, Any]) -> DataFrame:
+        name = result.name
+        result = apply_offset(result, offset)
+        if "fillna" in kwargs:
+            for i, column in enumerate(result.columns):
+                result[column] = result[column].fillna(kwargs["fillna"] if i < lines else 0)
+        if "fill_method" in kwargs:
+            result = apply_fill(result, fill_method=kwargs["fill_method"])
+        result.name, result.category = name, category
+        return result
+
+    return finish
 
 
 def _windows_in_order(indicator: str, **windows: int) -> None:

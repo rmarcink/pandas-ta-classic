@@ -4,10 +4,9 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import DataFrame, Series
 
-from pandas_ta_classic.utils import get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
-from pandas_ta_classic.utils._signals import attach_signals
+from pandas_ta_classic.utils._signals import signal_columns
 
 
 @njit(cache=True)
@@ -66,29 +65,24 @@ def _rsx_loop(c_arr, length, m):
 
 @nan_on_short_input
 @skip_leading_nan("close", interior=True)
+@pure(finish=signal_columns())
 def rsx(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series | DataFrame:
     """Indicator: Relative Strength Xtra (inspired by Jurik RSX)"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     m = close.size
     c_arr = close.to_numpy(dtype=float)
     rsx = Series(_rsx_loop(c_arr, length, m), index=close.index)
 
-    # Name it here: the signal columns take their names from it, and `.name`
-    # survives the shift while a custom attribute such as `.category` does not.
+    # Name it here: the signal columns take their names from it.
     rsx.name = f"RSX_{length}"
 
-    # attach_signals owns the order of the remaining steps (signals off the
-    # unoffset series, one shift, then the fill over every column).
-    return attach_signals(rsx, category="momentum", offset=offset, kwargs=kwargs)
+    return rsx
 
 
 rsx.__doc__ = """Relative Strength Xtra (rsx)

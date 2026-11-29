@@ -66,6 +66,10 @@ def _resolve(func: ast.expr, namespace: dict) -> list:
 def _accepted(fn) -> frozenset:
     # the public signature: a pure body leaves offset to its wrapper
     names = set(inspect.signature(fn).parameters) - {"kwargs"}
+    # a pure indicator's exit stage reads options too (signal_columns -> attach_signals)
+    forwards = getattr(getattr(fn, "__pure_finish__", None), "forwards", None)
+    if forwards is not None:
+        names |= _accepted(forwards)
     fn = inspect.unwrap(fn)
     source = textwrap.dedent(inspect.getsource(fn))
     names |= {a or b for a, b in _KWARG_READ.findall(source)}

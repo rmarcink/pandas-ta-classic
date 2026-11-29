@@ -5,16 +5,15 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.momentum.macd import macd
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, Options, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, Options, lines_then_signals, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure(finish=lines_then_signals(3))
 def macdfix(
     close: Series,
     signal: Annotated[int, Bound(gt=0)] = 9,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(signal_indicators=Flag(False), asmode=Flag(False))],
 ) -> DataFrame:
     """Indicator: MACD with Fixed Periods (MACDFIX)
@@ -22,13 +21,6 @@ def macdfix(
     MACD with fixed fast=12, slow=26, variable signal period.
     TA-Lib name: MACDFIX.
     """
-    close = verify_series(close, 26 + signal)
-    offset = get_offset(offset)
-
-    # The offset and the fill are applied once, below, to whichever branch ran.
-    # macd() would otherwise apply them a second time on the native path.
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
-
     # Read without popping: the native branch forwards it to macd(), which owns
     # the signal columns and the options that go with them.
     signal_indicators = kwargs.get("signal_indicators")
@@ -61,20 +53,7 @@ def macdfix(
             new_cols[col] = new_col
         result = result.rename(columns=new_cols)
 
-    # Offset
-    result = apply_offset(result, offset)
-    # fillna fills the three lines with the caller's value; the 0/1 signal
-    # columns fill with 0 (their "no signal" value) instead. fill_method still
-    # runs over every column.
-    if "fillna" in fill_kwargs:
-        fillna = fill_kwargs.pop("fillna")
-        lines = (f"MACDFIX_{signal}_{signal}", f"MACDFIXh_{signal}_{signal}", f"MACDFIXs_{signal}_{signal}")
-        for col in result.columns:
-            result[col] = result[col].fillna(fillna if col in lines else 0)
-    result = apply_fill(result, **fill_kwargs)
-
     result.name = f"MACDFIX_{signal}"
-    result.category = "momentum"
     return result
 
 

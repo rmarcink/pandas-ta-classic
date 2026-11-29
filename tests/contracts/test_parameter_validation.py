@@ -346,7 +346,10 @@ def _bool_kwarg_cases():
         if func is None:
             continue
         source = inspect.getsource(inspect.getmodule(inspect.unwrap(func)))
-        keys = _flags(source) | (_HELPER_FLAGS if "attach_signals(" in source else set()) | declared_kwargs_flags(name)
+        # a pure indicator hands them on in its exit stage (@pure(finish=signal_columns()))
+        forwards = getattr(getattr(func, "__pure_finish__", None), "forwards", None)
+        helper = "attach_signals(" in source or forwards is attach_signals
+        keys = _flags(source) | (_HELPER_FLAGS if helper else set()) | declared_kwargs_flags(name)
         cases += [(name, key) for key in sorted(keys - _NOT_FLAGS)]
     # squeeze and squeeze_pro read `tr` through _squeeze_use_tr(), which the scrape
     # cannot see: kwargs.pop("tr", None) is handed to _bool_param on a later line.

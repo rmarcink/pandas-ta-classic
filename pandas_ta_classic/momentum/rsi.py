@@ -5,26 +5,24 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.rma import rma
-from pandas_ta_classic.utils import get_drift, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
-from pandas_ta_classic.utils._signals import attach_signals
+from pandas_ta_classic.utils import get_drift
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
+from pandas_ta_classic.utils._signals import signal_columns
 
 
 @nan_on_short_input
+@pure(finish=signal_columns())
 def rsi(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
     scalar: Annotated[float, Bound()] = 100,
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series | DataFrame:
     """Indicator: Relative Strength Index (RSI)"""
     # Validate arguments
-    close = verify_series(close, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default drift, scalar; run natively instead of ignoring it
@@ -49,13 +47,10 @@ def rsi(
         denominator = positive_avg + negative_avg.abs()
         rsi = (scalar * positive_avg / denominator).mask(denominator == 0, 0.5 * scalar)
 
-    # Name it here: the signal columns take their names from it, and `.name`
-    # survives the shift while a custom attribute such as `.category` does not.
+    # Name it here: the signal columns take their names from it.
     rsi.name = f"RSI_{length}"
 
-    # attach_signals owns the order of the remaining steps (signals off the
-    # unoffset series, one shift, then the fill over every column).
-    return attach_signals(rsi, category="momentum", offset=offset, kwargs=kwargs)
+    return rsi
 
 
 rsi.__doc__ = """Relative Strength Index (RSI)
