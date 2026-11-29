@@ -109,34 +109,90 @@ def test_a_declared_bound_is_the_one_enforced(name, param, value, accepted):
 
 # A window of one bar has a closed form: an average of one bar is the bar, its spread is 0, a change
 # over one bar is the one-bar change. Each holds by the definition, not by measuring the indicator.
-def _one_bar(df: pd.DataFrame) -> dict[str, tuple[dict, pd.Series]]:
-    c, h, l = df["close"], df["high"], df["low"]
+def _one_bar(df: pd.DataFrame) -> dict[str, pd.Series]:
+    """{indicator: its first column with ``length=1``}, written from the definition."""
+    o, h, l, c, v = (df[k] for k in ("open", "high", "low", "close", "volume"))
     prev = c.shift(1)
-    same = {name: c for name in ("sma", "ema", "rma", "wma", "dema", "tema", "trima", "t3", "zlma", "fwma", "pwma", "sinwma", "swma", "alma", "vidya")}
-    same.update({name: c for name in ("midpoint", "rolling_max", "rolling_min", "rolling_sum", "median", "quantile")})
-    zero = {name: c * 0 for name in ("mad", "md", "entropy", "bias")}
-    changes = {"mom": c - prev, "roc": 100 * (c - prev) / prev, "rocp": (c - prev) / prev, "rocr": c / prev, "rocr100": 100 * c / prev}
-    cases = {name: ({"close": c}, form) for name, form in {**same, **zero, **changes}.items()}
-    cases["midprice"] = ({"high": h, "low": l}, (h + l) / 2)
-    return cases
+    known = prev.notna()
+    true_range = (pd.concat([h, prev], axis=1).max(axis=1) - pd.concat([l, prev], axis=1).min(axis=1)).where(known)
+    up, down = h - h.shift(1), l.shift(1) - l
+    same = ("sma", "ema", "rma", "wma", "dema", "tema", "trima", "t3", "zlma", "fwma", "pwma", "sinwma", "swma", "alma", "vidya", "vwma")
+    forms = {name: c for name in (*same, "midpoint", "rolling_max", "rolling_min", "rolling_sum", "median", "quantile", "minmax")}
+    forms.update({name: c * 0 for name in ("mad", "md", "entropy", "bias", "ui")})
+    forms.update(
+        {
+            "mom": c - prev,
+            "slope": c - prev,
+            "roc": 100 * (c - prev) / prev,
+            "rocp": (c - prev) / prev,
+            "percent_return": c / prev - 1,
+            "log_return": np.log(c / prev),
+            "rocr": c / prev,
+            "rocr100": 100 * c / prev,
+            "increasing": (c > prev).astype(float).where(known),
+            "decreasing": (c < prev).astype(float).where(known),
+            "rsi": (100.0 * (c > prev)).where(known),  # all of one bar's move is up or down
+            "psl": 100.0 * (c > o),  # the share of up bars (close above open) in a window of one
+            "cmo": 100 * np.sign(c - prev),
+            "efi": (c - prev) * v,
+            "pgo": (c * 0).where(known),  # close less its one-bar average, over a one-bar ATR
+            "midprice": (h + l) / 2,
+            "willr": 100 * (c - h) / (h - l),
+            "qstick": c - o,
+            "atr": true_range,
+            "natr": 100 * true_range / c,
+            "plus_dm": up.where((up > down) & (up > 0), 0.0),
+            "minus_dm": down.where((down > up) & (down > 0), 0.0),
+        }
+    )
+    return forms
 
 
 _ONE_BAR_FRAME = spy(400)
 _ONE_BAR = _one_bar(_ONE_BAR_FRAME)
-# Worst relative difference measured: 1.2e-15 (t3, whose three EMA weights sum to 1 in floating point).
-_ONE_BAR_RTOL = 2e-14
+# Worst relative difference measured: 7.8e-15 (willr, whose window range is high - low).
+_ONE_BAR_RTOL = 1e-13
+
+_RECURSION = "a recursion seeded from its first bars: the definition names no form for one bar"
+# Indicators that accept length=1 without a form above, with the reason. A new one fails
+# test_every_one_bar_window_is_decided until it has a form or a reason.
+NO_ONE_BAR_FORM = {
+    **{name: _RECURSION for name in ("decay", "edecay", "kama", "mcgd", "rsx", "ssf", "nvi", "pvi", "trix", "trixh")},
+    "lrsi": "length is no window: it only names the column",
+    **{
+        name: "OPEN: a one-bar form is not written down yet"
+        for name in (
+            "aberration", "accbands", "adr", "adx", "adxr", "aroon", "avolume", "brar", "cci", "cdl_doji", "ce", "cg",
+            "cmf", "coppock", "cvi", "dm", "dpo", "dsp", "dx", "eom", "er", "eri", "fisher", "kc", "kdj", "long_run",
+            "maxindex", "mfi", "minindex", "minmaxindex", "mmar", "pmax", "pso", "qqe", "rainbow", "rogerssatchell",
+            "rvgi", "rvol", "short_run", "smc_sweep", "stochrsi", "supertrend", "thermo", "ttm_trend", "vfi", "vhf", "vortex",
+        )
+    },
+}
+
+
+def _accepts_one_bar(name: str) -> bool:
+    spec = declared(name).get("length")
+    return spec is not None and isinstance(spec.marker, Bound) and spec.integer and (spec.marker.gt == 0 or spec.marker.ge == 1)
+
+
+def test_every_one_bar_window_is_decided():
+    """Every indicator whose declared length takes 1 has a one-bar form here or a reason why not."""
+    accepting = {name for name in DECLARING if _accepts_one_bar(name)}
+    assert accepting - set(_ONE_BAR) - set(NO_ONE_BAR_FORM) == set(), "add a form to _one_bar() or a reason to NO_ONE_BAR_FORM"
+    assert set(_ONE_BAR) & set(NO_ONE_BAR_FORM) == set()
+    assert set(NO_ONE_BAR_FORM) <= accepting, "a reason for an indicator that no longer takes length=1"
 
 
 @pytest.mark.parametrize("name", sorted(_ONE_BAR))
 def test_a_window_of_one_bar_has_its_closed_form(name):
     """``length=1`` is accepted where it means something, and means it: a bound tightened to
     ``gt=1`` fails here, which a test reading the bound from the declaration cannot see."""
-    series, expected = _ONE_BAR[name]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = getattr(ta, name)(**series, length=1)
+        result = getattr(ta, name)(**inputs(name, _ONE_BAR_FRAME), length=1)
     result = result.iloc[:, 0] if isinstance(result, pd.DataFrame) else result
-    pd.testing.assert_series_equal(result, expected, check_names=False, rtol=_ONE_BAR_RTOL, atol=0)
+    pd.testing.assert_series_equal(result, _ONE_BAR[name], check_names=False, check_dtype=False, rtol=_ONE_BAR_RTOL, atol=0)
 
 
 def _real_factor_cases() -> list[tuple[str, str]]:
