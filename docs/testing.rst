@@ -109,6 +109,12 @@ false, so a threshold or bar offset that market data never puts to the test
 is checked. The bars and TA-Lib's output are frozen in
 ``tests/fixtures/talib_candle_tapes.json`` (``generate_talib_candle_tapes.py``
 says how to rebuild them from a TA-Lib release), so TA-Lib is not needed.
+``test_candle_boundaries.py`` adds what those wide flips miss: pairs of short
+windows, one value apart and bisected to adjacent floats, on which TA-Lib's
+pattern fires on one and not on the other, so a threshold one ulp off or
+``<`` for ``<=`` is caught. ``generate_candle_boundaries.py`` builds them and
+keeps the fewest that kill the mutants (``tools/mutate.py``) the tapes leave
+alive; TA-Lib's output is frozen in ``tests/fixtures/candle_boundaries.json``.
 
 For indicators neither library covers, ``test_reference_ports.py`` compares
 against independent ports of the cited definitions (see *Reference ports*
@@ -121,7 +127,7 @@ both paths publish each column's first value on the same bar, with TA-Lib's
 by-design exceptions listed with their reason.
 
 **Files:** ``test_oracle_registry.py``, ``test_oracle_tulipy.py``,
-``test_talib_candle_tapes.py``, ``test_reference_ports.py``,
+``test_talib_candle_tapes.py``, ``test_candle_boundaries.py``, ``test_reference_ports.py``,
 ``test_talib_parameters.py``.
 
 **Run:** ``python -m pytest tests/oracle/test_oracle_registry.py -v``
