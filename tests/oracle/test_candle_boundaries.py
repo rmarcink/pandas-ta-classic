@@ -22,11 +22,9 @@ import pandas_ta_classic as ta
 _FIXTURE = json.loads((Path(__file__).parents[1] / "fixtures" / "candle_boundaries.json").read_text(encoding="utf-8"))
 CASES = _FIXTURE["cases"]
 
-# Cases on which native differs from TA-Lib, by pattern, with the reason.
-KNOWN = {
-    pattern: "OPEN: TA-Lib rounds close + real body * penetration once (fma); native rounds the product and the sum"
-    for pattern in ("morningstar", "morningdojistar")
-}
+# Patterns the generator found native to differ from TA-Lib on (cases marked "known"), with the reason.
+# morningstar and morningdojistar were here until the bullish penetration line was rounded once (fma).
+KNOWN: dict[str, str] = {}
 
 
 def _params():
