@@ -1,7 +1,11 @@
 """Declared parameters (``length: Annotated[int, Bound(gt=1)] = 10``, issue #397).
 
-Three contracts:
+Four contracts:
 
+* a declared bound is the one the indicator enforces: the value just inside it
+  is accepted and the value just outside it rejected, so a ``Bound(gt=0)``
+  widened to ``gt=1`` or a ``lt=9`` to ``lt=10`` fails (``ssf`` declared
+  ``poles`` as ``gt=0`` while its body accepted only 2 and 3);
 * every sweep that finds parameters by scraping the body for validation calls
   also finds the declared ones (moving ``_pos_int(length, 10, ...)`` into the
   signature silently dropped 221 parametrized tests until the scrapers read the
@@ -13,6 +17,7 @@ Three contracts:
 """
 
 import inspect
+import math
 import os
 import subprocess
 import sys
@@ -29,6 +34,70 @@ from pandas_ta_classic.utils._core import Bound, OneOf, declared_params, nan_on_
 from tests.contracts import INDICATORS, code_defaults, declared, inputs, plain_annotation, spy, string_choices
 
 DECLARING = [name for name in INDICATORS if declared(name)]
+
+
+def _edges(bound: Bound, integer: bool) -> tuple[list[float], list[float]]:
+    """The values just inside *bound* and just outside it.
+
+    A whole number takes the first integer on each side. A real number is
+    rejected exactly at ``gt`` and ``lt`` and one ulp below ``ge``; inside, it
+    takes ``ge`` itself, or the middle of the first unit step past ``gt`` or
+    before ``lt``, so a bound moved by one is caught on either side.
+    """
+    inside, outside = [], []
+    low = bound.gt if bound.gt is not None else bound.ge
+    if low is not None:
+        if integer:
+            first = math.floor(low) + 1 if bound.gt is not None else math.ceil(low)
+            inside.append(first)
+            outside.append(first - 1)
+        else:
+            top = min(bound.lt, low + 1) if bound.lt is not None else low + 1
+            inside.append(low if bound.gt is None else (low + top) / 2)
+            outside.append(low if bound.gt is not None else math.nextafter(low, -math.inf))
+    if bound.lt is not None:
+        if integer:
+            inside.append(math.ceil(bound.lt) - 1)
+        else:
+            bottom = max(low, bound.lt - 1) if low is not None else bound.lt - 1
+            inside.append((bottom + bound.lt) / 2)
+        outside.append(bound.lt)
+    return inside, outside
+
+
+_EDGE_FRAME = spy(400)
+_EDGE_CASES = [
+    (name, param, value, accepted)
+    for name in DECLARING
+    for param, spec in declared(name).items()
+    if isinstance(spec.marker, Bound)
+    for values, accepted in zip(_edges(spec.marker, spec.integer), (True, False))
+    for value in values
+]
+
+
+def test_the_edge_sweep_found_the_bounds():
+    rows = {(name, param, value, accepted) for name, param, value, accepted in _EDGE_CASES}
+    assert {("sma", "length", 1, True), ("sma", "length", 0, False), ("hma", "length", 2, True), ("hma", "length", 1, False)} <= rows
+    assert {("lrsi", "gamma", 0.5, True), ("lrsi", "gamma", 1, False), ("macdext", "fastmatype", 8, True), ("macdext", "fastmatype", 9, False)} <= rows
+    assert ("cpr", "virgin_lookforward", 1, True) in rows  # an option read from **kwargs
+    assert len(_EDGE_CASES) > 600
+
+
+@pytest.mark.parametrize(("name", "param", "value", "accepted"), _EDGE_CASES, ids=lambda v: str(v))
+def test_a_declared_bound_is_the_one_enforced(name, param, value, accepted):
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            getattr(ta, name)(**inputs(name, _EDGE_FRAME), **{param: value})
+        error = None
+    except ValueError as raised:  # any other exception fails the test as it is
+        error = str(raised)
+    rejected = error is not None and f"{name}() {param} must be " in error
+    if accepted:
+        assert not rejected, f"{name}({param}={value!r}) is inside the declared bound but rejected: {error}"
+    else:
+        assert rejected, f"{name}({param}={value!r}) is outside the declared bound but not rejected: {error}"
 
 
 @pytest.mark.parametrize("name", DECLARING)
