@@ -464,6 +464,9 @@ def _has_no_value(result: Any) -> bool:
     """True for a non-empty Series or DataFrame in which every value is missing."""
     if not isinstance(result, (Series, DataFrame)) or result.size == 0:
         return False
+    last = result.iloc[-1] if isinstance(result, Series) else None
+    if isinstance(last, float) and not math.isnan(last):  # the usual case, decided by the last bar alone
+        return False
     return bool(result.isna().to_numpy().all())
 
 
@@ -511,13 +514,12 @@ def _aligned_inputs(sig: inspect.Signature, args: tuple, kwargs: dict) -> tuple[
     """Every Series argument on close's index (or the first Series's), so inputs of different lengths meet
     on the labels they share. Left to pandas, a body that compares two of them raised ("Can only compare
     identically-labeled Series objects") and a mask over one of them did not line up with the result."""
+    indexes = [v.index for v in (*args, *kwargs.values()) if isinstance(v, Series)]
+    if len(indexes) < 2 or all(i is indexes[0] or i.equals(indexes[0]) for i in indexes[1:]):
+        return args, kwargs  # one index: nothing to align (every call of df.ta, every inner call)
     bound = sig.bind_partial(*args, **kwargs)
     series = {k: v for k, v in bound.arguments.items() if isinstance(v, Series)}
-    if len(series) < 2:
-        return args, kwargs
     anchor = series.get("close", next(iter(series.values()))).index
-    if all(v.index is anchor or v.index.equals(anchor) for v in series.values()):
-        return args, kwargs
     bound.arguments.update({k: v.reindex(anchor) for k, v in series.items()})
     return bound.args, bound.kwargs
 

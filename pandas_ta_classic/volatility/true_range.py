@@ -50,7 +50,8 @@ def true_range(
         # close, still reads its high - low.
         true_range = np.fmax(np.fmax(high_low_range.abs(), (high - prev_close).abs()), (prev_close - low).abs())
         # fmax skips a missing high or low too, and read |prev close - low| as the range: NaN, as TA-Lib's TRANGE
-        true_range = true_range.mask(high.isna() | low.isna())
+        missing = np.isnan(high.to_numpy(dtype=float)) | np.isnan(low.to_numpy(dtype=float))
+        true_range = Series(np.where(missing, np.nan, true_range.to_numpy()), index=true_range.index)
         # True range needs a previous close. max(axis=1) skips NaN, so the
         # first bar after a leading NaN run silently became high - low; blank
         # it like row 0, as TA-Lib does. A NaN mid-series is left as before.
