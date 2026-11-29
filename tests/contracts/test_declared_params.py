@@ -3,9 +3,11 @@
 Four contracts:
 
 * a declared bound is the one the indicator enforces: the value just inside it
-  is accepted and the value just outside it rejected, so a ``Bound(gt=0)``
-  widened to ``gt=1`` or a ``lt=9`` to ``lt=10`` fails (``ssf`` declared
-  ``poles`` as ``gt=0`` while its body accepted only 2 and 3);
+  is accepted and the value just outside it rejected, so a body check stricter
+  than the declaration fails (``ssf`` declared ``poles`` as ``gt=0`` while its
+  body accepted only 2 and 3, and ``ta.defaults()`` reported the wrong range).
+  The edges come from the declaration, so a bound changed in the declaration
+  itself is not caught here;
 * every sweep that finds parameters by scraping the body for validation calls
   also finds the declared ones (moving ``_pos_int(length, 10, ...)`` into the
   signature silently dropped 221 parametrized tests until the scrapers read the
