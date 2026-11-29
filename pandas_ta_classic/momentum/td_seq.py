@@ -3,8 +3,7 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import DataFrame, Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Flag, Options, nan_on_short_input
+from pandas_ta_classic.utils._core import Flag, Options, nan_on_short_input, pure
 from pandas_ta_classic.utils._njit import njit
 
 # TD Sequential caps the consecutive run at the 13-bar setup/countdown window.
@@ -28,16 +27,14 @@ def _td_run_capped(td_bool: np.ndarray) -> np.ndarray:
 
 
 @nan_on_short_input
+@pure
 def td_seq(
     close: Series,
     asint: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(show_all=Flag(True))],
 ) -> DataFrame:
     """Indicator: Tom Demark Sequential (TD_SEQ)"""
     # Validate arguments
-    close = verify_series(close)
-    offset = get_offset(offset)
     show_all = kwargs.pop("show_all")
 
     def calc_td(series: Series, direction: str, show_all: bool):
@@ -60,21 +57,12 @@ def td_seq(
         up_seq = up_seq.astype(int)
         down_seq = down_seq.astype(int)
 
-    # Offset
-    up_seq, down_seq = apply_offset([up_seq, down_seq], offset)
-
-    # Handle fills
-    up_seq, down_seq = apply_fill([up_seq, down_seq], **kwargs)
-
-    # Name & Category
     up_seq.name = "TD_SEQ_UPa" if show_all else "TD_SEQ_UP"
     down_seq.name = "TD_SEQ_DNa" if show_all else "TD_SEQ_DN"
-    up_seq.category = down_seq.category = "momentum"
 
     # Prepare Dataframe to return
     df = DataFrame({up_seq.name: up_seq, down_seq.name: down_seq})
     df.name = "TD_SEQ"
-    df.category = up_seq.category
 
     return df
 

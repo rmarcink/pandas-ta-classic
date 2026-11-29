@@ -6,11 +6,7 @@ from pandas import DataFrame, Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     tal_ma,
-    verify_series,
 )
 from pandas_ta_classic.utils._core import (
     _TAL_MA_TYPES,
@@ -20,6 +16,7 @@ from pandas_ta_classic.utils._core import (
     _positive_inputs,
     _windows_in_order,
     nan_on_short_input,
+    pure,
 )
 from pandas_ta_classic.utils._keywords import _MA_OPTIONS
 
@@ -50,6 +47,7 @@ def _ppo_compute(close, fast, slow, signal, scalar, mamode, talib, ma_kwargs):
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def ppo(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
@@ -58,15 +56,12 @@ def ppo(
     scalar: Annotated[float, Bound()] = 100,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Percentage Price Oscillator (PPO)"""
     # Validate Arguments
     _ma_windows(mamode, fast=fast)
     _windows_in_order("ppo", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow, signal))
-    offset = get_offset(offset)
 
     # Calculate Result
     # The options the chosen MA reads go to its fast and slow MA, as in bbands;
@@ -75,23 +70,15 @@ def ppo(
     result = _ppo_compute(close, fast, slow, signal, scalar, mamode, talib, ma_kwargs)
     ppo_s, histogram, signalma = result
 
-    # Offset
-    ppo_s, histogram, signalma = apply_offset([ppo_s, histogram, signalma], offset)
-
-    ppo_s, histogram, signalma = apply_fill([ppo_s, histogram, signalma], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{fast}_{slow}_{signal}"
     ppo_s.name = f"PPO{_props}"
     histogram.name = f"PPOh{_props}"
     signalma.name = f"PPOs{_props}"
-    ppo_s.category = histogram.category = signalma.category = "momentum"
 
     # Prepare DataFrame to return
     data = {ppo_s.name: ppo_s, histogram.name: histogram, signalma.name: signalma}
     df = DataFrame(data)
     df.name = f"PPO{_props}"
-    df.category = ppo_s.category
 
     return df
 

@@ -4,22 +4,19 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.linreg import linreg
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def po(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 14,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Projection Oscillator (PO)"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     # Linear regression
@@ -28,14 +25,7 @@ def po(
     # Projection oscillator as percentage (protect against lr=0)
     po = 100 * (close - lr) / lr.replace(0, float("nan"))
 
-    # Offset
-    po = apply_offset(po, offset)
-
-    po = apply_fill(po, **kwargs)
-
-    # Name and Categorize it
     po.name = f"PO_{length}"
-    po.category = "momentum"
 
     return po
 

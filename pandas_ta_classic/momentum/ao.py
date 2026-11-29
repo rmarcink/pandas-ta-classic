@@ -4,26 +4,22 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def ao(
     high: Series,
     low: Series,
     fast: Annotated[int, Bound(gt=0)] = 5,
     slow: Annotated[int, Bound(gt=0)] = 34,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Awesome Oscillator (AO)"""
     # Validate Arguments
     _windows_in_order("ao", fast=fast, slow=slow)
     _length = max(fast, slow)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     median_price = 0.5 * (high + low)
@@ -31,14 +27,7 @@ def ao(
     slow_sma = sma(median_price, slow)
     ao = fast_sma - slow_sma
 
-    # Offset
-    ao = apply_offset(ao, offset)
-
-    ao = apply_fill(ao, **kwargs)
-
-    # Name and Categorize it
     ao.name = f"AO_{fast}_{slow}"
-    ao.category = "momentum"
 
     return ao
 

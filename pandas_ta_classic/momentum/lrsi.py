@@ -4,8 +4,7 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _name_tokens, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, _name_tokens, nan_on_short_input, pure, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
 
 
@@ -26,17 +25,15 @@ def _lrsi_loop(c_arr, n, gamma):
 
 @nan_on_short_input
 @skip_leading_nan("close", interior=True)
+@pure
 def lrsi(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
     gamma: Annotated[float, Bound(gt=0, lt=1)] = 0.5,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Laguerre RSI (LRSI)"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     c_arr = close.to_numpy(dtype=float)
@@ -62,14 +59,7 @@ def lrsi(
     values[:1] = np.nan
     lrsi = Series(values, index=close.index)
 
-    # Offset
-    lrsi = apply_offset(lrsi, offset)
-
-    lrsi = apply_fill(lrsi, **kwargs)
-
-    # Name and Categorize it
     lrsi.name = f"LRSI_{length}" + _name_tokens(("gamma", gamma, 0.5))
-    lrsi.category = "momentum"
 
     return lrsi
 

@@ -7,11 +7,11 @@ from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.hlc3 import hlc3
 from pandas_ta_classic.overlap.sma import sma
 from pandas_ta_classic.statistics.mad import mad
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def cci(
     high: Series,
     low: Series,
@@ -19,15 +19,10 @@ def cci(
     length: Annotated[int, Bound(gt=0)] = 14,
     c: Annotated[float, Bound(gt=0)] = 0.015,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Commodity Channel Index (CCI)"""
     # Validate Arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib and c == 0.015:
@@ -45,14 +40,7 @@ def cci(
         denominator = c * mad_typical_price
         cci = ((typical_price - mean_typical_price) / denominator).mask(denominator == 0, 0.0)
 
-    # Offset
-    cci = apply_offset(cci, offset)
-
-    cci = apply_fill(cci, **kwargs)
-
-    # Name and Categorize it
     cci.name = f"CCI_{length}_{c}"
-    cci.category = "momentum"
 
     return cci
 

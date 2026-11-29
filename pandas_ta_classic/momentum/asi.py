@@ -5,11 +5,11 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.momentum.si import _swing_index
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def asi(
     open_: Series,
     high: Series,
@@ -17,16 +17,10 @@ def asi(
     close: Series,
     limit: Annotated[float, Bound(gt=0)] = 3.0,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Wilder Accumulative Swing Index (ASI)"""
     # Validate Arguments
-    open_ = verify_series(open_, 2)
-    high = verify_series(high, 2)
-    low = verify_series(low, 2)
-    close = verify_series(close, 2)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -39,14 +33,7 @@ def asi(
         # nothing and reads NaN; the sum carries on after it.
         asi = swing.cumsum(skipna=True).mask(swing.isna())
 
-    # Offset
-    asi = apply_offset(asi, offset)
-
-    asi = apply_fill(asi, **kwargs)
-
-    # Name and Categorize it
     asi.name = "ASI" + _name_tokens(("limit", limit, 3.0))
-    asi.category = "momentum"
 
     return asi
 

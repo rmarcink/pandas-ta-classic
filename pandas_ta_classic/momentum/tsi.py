@@ -6,16 +6,13 @@ from pandas import DataFrame, Series
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, OneOf, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, OneOf, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def tsi(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 13,
@@ -24,17 +21,12 @@ def tsi(
     scalar: Annotated[float, Bound()] = 100,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: True Strength Index (TSI)"""
     # Validate Arguments
     _windows_in_order("tsi", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow))
     drift = get_drift(drift)
-    offset = get_offset(offset)
-    # The fill applies to the result only: forwarded, it filled the inner warm-up and changed real values
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
     _ma_windows(mamode, signal=signal)
 
     # Calculate Result
@@ -52,20 +44,12 @@ def tsi(
     tsi = (scalar * fast_slow_ema / abs_fast_slow_ema).mask(abs_fast_slow_ema == 0, 0.0)
     tsi_signal = ma(mamode, tsi, length=signal)
 
-    # Offset
-    tsi, tsi_signal = apply_offset([tsi, tsi_signal], offset)
-
-    tsi, tsi_signal = apply_fill([tsi, tsi_signal], **fill_kwargs)
-
-    # Name and Categorize it
     tsi.name = f"TSI_{fast}_{slow}_{signal}"
     tsi_signal.name = f"TSIs_{fast}_{slow}_{signal}"
-    tsi.category = tsi_signal.category = "momentum"
 
     # Prepare DataFrame to return
     df = DataFrame({tsi.name: tsi, tsi_signal.name: tsi_signal})
     df.name = f"TSI_{fast}_{slow}_{signal}"
-    df.category = "momentum"
 
     return df
 

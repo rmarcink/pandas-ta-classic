@@ -3,27 +3,24 @@ from typing import Annotated, Any
 
 from pandas import DataFrame, Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input, pure
 
 from .tsi import tsi
 
 
 @nan_on_short_input
+@pure
 def smi(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 5,
     slow: Annotated[int, Bound(gt=0)] = 20,
     signal: Annotated[int, Bound(gt=0)] = 5,
     scalar: Annotated[float, Bound()] = 1,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: SMI Ergodic Indicator (SMIIO)"""
     # Validate arguments
     _windows_in_order("smi", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow, signal))
-    offset = get_offset(offset)
 
     # Calculate Result
     tsi_df = tsi(close, fast=fast, slow=slow, signal=signal, scalar=scalar)
@@ -31,24 +28,16 @@ def smi(
     signalma = tsi_df.iloc[:, 1]
     osc = smi - signalma
 
-    # Offset
-    smi, signalma, osc = apply_offset([smi, signalma, osc], offset)
-
-    smi, signalma, osc = apply_fill([smi, signalma, osc], **kwargs)
-
-    # Name and Categorize it
     _scalar = f"_{scalar}" if scalar != 1 else ""
     _props = f"_{fast}_{slow}_{signal}{_scalar}"
     smi.name = f"SMI{_props}"
     signalma.name = f"SMIs{_props}"
     osc.name = f"SMIo{_props}"
-    smi.category = signalma.category = osc.category = "momentum"
 
     # Prepare DataFrame to return
     data = {smi.name: smi, signalma.name: signalma, osc.name: osc}
     df = DataFrame(data)
     df.name = f"SMI{_props}"
-    df.category = smi.category
 
     return df
 

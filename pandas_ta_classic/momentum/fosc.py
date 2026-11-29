@@ -4,22 +4,19 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.linreg import linreg
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def fosc(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 14,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Forecast Oscillator (FOSC)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     # The forecast for this bar is the previous bar's TSF (its regression line
@@ -30,14 +27,7 @@ def fosc(
 
     fosc_ = 100 * (close - forecast) / close
 
-    # Offset
-    fosc_ = apply_offset(fosc_, offset)
-
-    fosc_ = apply_fill(fosc_, **kwargs)
-
-    # Name and Categorize it
     fosc_.name = f"FOSC_{length}"
-    fosc_.category = "momentum"
 
     return fosc_
 

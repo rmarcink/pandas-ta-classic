@@ -4,32 +4,22 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.rma import rma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def kdj(
     high: Series,
     low: Series,
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 9,
     signal: Annotated[int, Bound(gt=0)] = 3,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: KDJ (KDJ)"""
     # Validate Arguments
     _length = max(length, signal)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     highest_high = high.rolling(length).max()
@@ -45,22 +35,14 @@ def kdj(
     d = rma(k, length=signal)
     j = 3 * k - 2 * d
 
-    # Offset
-    k, d, j = apply_offset([k, d, j], offset)
-
-    k, d, j = apply_fill([k, d, j], **kwargs)
-
-    # Name and Categorize it
     _params = f"_{length}_{signal}"
     k.name = f"K{_params}"
     d.name = f"D{_params}"
     j.name = f"J{_params}"
-    k.category = d.category = j.category = "momentum"
 
     # Prepare DataFrame to return
     kdjdf = DataFrame({k.name: k, d.name: d, j.name: j})
     kdjdf.name = f"KDJ{_params}"
-    kdjdf.category = "momentum"
 
     return kdjdf
 

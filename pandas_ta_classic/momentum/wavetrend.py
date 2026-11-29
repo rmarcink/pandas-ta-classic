@@ -6,11 +6,11 @@ from pandas import DataFrame, Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def wavetrend(
     high: Series,
     low: Series,
@@ -19,16 +19,11 @@ def wavetrend(
     average: Annotated[int, Bound(gt=0)] = 21,
     signal: Annotated[int, Bound(gt=0)] = 4,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: WaveTrend Oscillator (WAVETREND)"""
     # Validate Arguments
     _length = 2 * channel + average + signal - 3
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -44,20 +39,12 @@ def wavetrend(
         wt = ema(ci, average)
         wt_signal = sma(wt, signal)
 
-    # Offset
-    wt, wt_signal = apply_offset([wt, wt_signal], offset)
-
-    wt, wt_signal = apply_fill([wt, wt_signal], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{channel}_{average}_{signal}"
     wt.name = f"WT{_props}"
     wt_signal.name = f"WTs{_props}"
-    wt.category = wt_signal.category = "momentum"
 
     df = DataFrame({wt.name: wt, wt_signal.name: wt_signal})
     df.name = f"WAVETREND{_props}"
-    df.category = "momentum"
 
     return df
 

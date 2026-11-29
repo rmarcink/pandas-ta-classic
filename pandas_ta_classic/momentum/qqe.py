@@ -6,13 +6,9 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, OneOf, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, OneOf, nan_on_short_input, pure, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
 
 from .rsi import rsi
@@ -68,6 +64,7 @@ def _qqe_loop(rsi_arr, ub_arr, lb_arr, m):
 
 @nan_on_short_input
 @skip_leading_nan("close")
+@pure
 def qqe(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
@@ -75,16 +72,13 @@ def qqe(
     factor: Annotated[float, Bound()] = 4.236,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Quantitative Qualitative Estimation (QQE)"""
     # Validate arguments
     wilders_length = 2 * length - 1
     _ma_windows(mamode, smooth=smooth)
-    close = verify_series(close, max(length, smooth, wilders_length))
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     rsi_ = rsi(close, length)
@@ -122,19 +116,11 @@ def qqe(
     # where QQE is.
     trend = Series(trend_arr, index=idx).where(qqe.notna())
 
-    # Offset
-    rsi_ma, qqe, qqe_long, qqe_short, long, short, trend = apply_offset([rsi_ma, qqe, qqe_long, qqe_short, long, short, trend], offset)
-
-    rsi_ma, qqe, qqe_long, qqe_short, long, short, trend = apply_fill([rsi_ma, qqe, qqe_long, qqe_short, long, short, trend], **kwargs)
-
-    # Name and Categorize it
     _props = f"{_mode}_{length}_{smooth}_{factor}"
     qqe.name = f"QQE{_props}"
     rsi_ma.name = f"QQE{_props}_RSI{_mode.upper()}MA"
     qqe_long.name = f"QQEl{_props}"
     qqe_short.name = f"QQEs{_props}"
-    qqe.category = rsi_ma.category = "momentum"
-    qqe_long.category = qqe_short.category = qqe.category
 
     # Prepare DataFrame to return
     data = {
@@ -148,7 +134,6 @@ def qqe(
     }
     df = DataFrame(data)
     df.name = f"QQE{_props}"
-    df.category = qqe.category
 
     return df
 

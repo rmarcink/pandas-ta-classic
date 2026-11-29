@@ -3,19 +3,14 @@ from typing import Annotated, Any
 
 from pandas import DataFrame, Series
 
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, pure
 
 from .roc import roc
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def kst(
     close: Series,
     roc1: Annotated[int, Bound(gt=0)] = 10,
@@ -27,15 +22,12 @@ def kst(
     sma3: Annotated[int, Bound(gt=0)] = 10,
     sma4: Annotated[int, Bound(gt=0)] = 15,
     signal: Annotated[int, Bound(gt=0)] = 9,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: 'Know Sure Thing' (KST)"""
     # Validate arguments
 
     _length = max(roc1, roc2, roc3, roc4, sma1, sma2, sma3, sma4, signal)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     rocma1 = roc(close, roc1).rolling(sma1).mean()
@@ -46,12 +38,6 @@ def kst(
     kst = rocma1 + 2 * rocma2 + 3 * rocma3 + 4 * rocma4
     kst_signal = kst.rolling(signal).mean()
 
-    # Offset
-    kst, kst_signal = apply_offset([kst, kst_signal], offset)
-
-    kst, kst_signal = apply_fill([kst, kst_signal], **kwargs)
-
-    # Name and Categorize it
     kst.name = f"KST_{roc1}_{roc2}_{roc3}_{roc4}_{sma1}_{sma2}_{sma3}_{sma4}"
     # The signal line smooths the KST line, so its periods name it too.
     kst_signal.name = f"KSTs_{signal}" + _name_tokens(
@@ -64,13 +50,11 @@ def kst(
         ("sma3", sma3, 10),
         ("sma4", sma4, 15),
     )
-    kst.category = kst_signal.category = "momentum"
 
     # Prepare DataFrame to return
     data = {kst.name: kst, kst_signal.name: kst_signal}
     kstdf = DataFrame(data)
     kstdf.name = f"KST_{roc1}_{roc2}_{roc3}_{roc4}_{sma1}_{sma2}_{sma3}_{sma4}_{signal}"
-    kstdf.category = "momentum"
 
     return kstdf
 

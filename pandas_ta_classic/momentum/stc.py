@@ -6,12 +6,9 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, _describe_index, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _describe_index, _windows_in_order, nan_on_short_input, pure
 from pandas_ta_classic.utils._njit import njit
 
 
@@ -106,21 +103,19 @@ def _stc_compute_xmacd(close, fast, slow, _length, ma1, ma2, osc):
 
 
 @nan_on_short_input
+@pure
 def stc(
     close: Series,
     tclength: Annotated[int, Bound(gt=0)] = 10,
     fast: Annotated[int, Bound(gt=0)] = 12,
     slow: Annotated[int, Bound(gt=0)] = 26,
     factor: Annotated[float, Bound(gt=0)] = 0.5,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Schaff Trend Cycle (STC)"""
     # Validate arguments
     _windows_in_order("stc", fast=fast, slow=slow)
     _length = max(tclength, fast, slow)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # kwargs allows for three more series (ma1, ma2 and osc) which can be passed
     # here ma1 and ma2 input negate internal ema calculations, osc substitutes
@@ -141,23 +136,15 @@ def stc(
     missing = macd.isna().to_numpy()
     stc, stoch = stc.mask(missing), stoch.mask(missing)
 
-    # Offset
-    stc, macd, stoch = apply_offset([stc, macd, stoch], offset)
-
-    stc, macd, stoch = apply_fill([stc, macd, stoch], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{tclength}_{fast}_{slow}_{factor}"
     stc.name = f"STC{_props}"
     macd.name = f"STCmacd{_props}"
     stoch.name = f"STCstoch{_props}"
-    stc.category = macd.category = stoch.category = "momentum"
 
     # Prepare DataFrame to return
     data = {stc.name: stc, macd.name: macd, stoch.name: stoch}
     df = DataFrame(data)
     df.name = f"STC{_props}"
-    df.category = stc.category
 
     return df
 

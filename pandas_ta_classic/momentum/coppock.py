@@ -4,40 +4,30 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.wma import wma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, _windows_in_order, nan_on_short_input, pure
 
 from .roc import roc
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def coppock(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
     fast: Annotated[int, Bound(gt=0)] = 11,
     slow: Annotated[int, Bound(gt=0)] = 14,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Coppock Curve (COPC)"""
     # Validate Arguments
     _windows_in_order("coppock", fast=fast, slow=slow)
-    close = verify_series(close, max(length, fast, slow))
-    offset = get_offset(offset)
 
     # Calculate Result
     total_roc = roc(close, fast) + roc(close, slow)
     coppock = wma(total_roc, length)
 
-    # Offset
-    coppock = apply_offset(coppock, offset)
-
-    coppock = apply_fill(coppock, **kwargs)
-
-    # Name and Categorize it
     coppock.name = f"COPC_{fast}_{slow}_{length}"
-    coppock.category = "momentum"
 
     return coppock
 

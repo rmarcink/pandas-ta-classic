@@ -7,13 +7,13 @@ from pandas import DataFrame, Series
 from pandas_ta_classic.momentum.mom import mom
 from pandas_ta_classic.momentum.squeeze import _squeeze_detailed, _squeeze_simplify_columns, _squeeze_use_tr
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, Options, _name_tokens, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, Options, _name_tokens, nan_on_short_input, pure
 from pandas_ta_classic.volatility.bbands import bbands
 from pandas_ta_classic.volatility.kc import kc
 
 
 @nan_on_short_input
+@pure
 def squeeze_pro(
     high: Series,
     low: Series,
@@ -28,16 +28,11 @@ def squeeze_pro(
     mom_smooth: Annotated[int, Bound(gt=0)] = 6,
     use_tr: bool | None = None,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(asint=Flag(True), detailed=Flag(False))],
 ) -> DataFrame:
     """Indicator: Squeeze Momentum (SQZ) PRO"""
     # Validate arguments
     _length = max(bb_length, kc_length, mom_length, mom_smooth)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     if not (kc_scalar_wide > kc_scalar_normal > kc_scalar_narrow):
         raise ValueError(
@@ -117,48 +112,9 @@ def squeeze_pro(
         squeeze_off_wide = squeeze_off_wide.astype(float)
         no_squeeze = no_squeeze.astype(float)
 
-    # Offset
-    (
-        squeeze,
-        squeeze_on_wide,
-        squeeze_on_normal,
-        squeeze_on_narrow,
-        squeeze_off_wide,
-        no_squeeze,
-    ) = apply_offset(
-        [
-            squeeze,
-            squeeze_on_wide,
-            squeeze_on_normal,
-            squeeze_on_narrow,
-            squeeze_off_wide,
-            no_squeeze,
-        ],
-        offset,
-    )
-
     # The detailed columns derive from the momentum before the fill (apply_fill fills in place).
     momentum = squeeze.copy() if detailed else None
-    (
-        squeeze,
-        squeeze_on_wide,
-        squeeze_on_normal,
-        squeeze_on_narrow,
-        squeeze_off_wide,
-        no_squeeze,
-    ) = apply_fill(
-        [
-            squeeze,
-            squeeze_on_wide,
-            squeeze_on_normal,
-            squeeze_on_narrow,
-            squeeze_off_wide,
-            no_squeeze,
-        ],
-        **kwargs,
-    )
 
-    # Name and Categorize it
     _props = "" if use_tr else "hlr"
     _props += f"_{bb_length}_{bb_std}_{kc_length}_{kc_scalar_wide}_{kc_scalar_normal}_{kc_scalar_narrow}"
     _props += _name_tokens(("mom_length", mom_length, 12), ("mom_smooth", mom_smooth, 6))
@@ -184,7 +140,6 @@ def squeeze_pro(
     }
     df = DataFrame(data)
     df.name = squeeze.name
-    df.category = squeeze.category = "momentum"
 
     # Detailed Squeeze Series
     if detailed:

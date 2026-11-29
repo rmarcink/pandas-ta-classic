@@ -5,17 +5,14 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def trix(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 30,
@@ -23,16 +20,11 @@ def trix(
     scalar: Annotated[float, Bound()] = 100,
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Trix (TRIX)"""
     # Validate Arguments
-    close = verify_series(close, max(length, signal))
     drift = get_drift(drift)
-    offset = get_offset(offset)
-    # The fill applies to the result only: forwarded, it filled the inner warm-up and changed real values
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
 
     # Calculate Result — propagate talib to EMA so all three stages use same backend
     ema1 = ema(close=close, length=length, talib=talib, **kwargs)
@@ -42,20 +34,12 @@ def trix(
 
     trix_signal = trix.rolling(signal).mean()
 
-    # Offset
-    trix, trix_signal = apply_offset([trix, trix_signal], offset)
-
-    trix, trix_signal = apply_fill([trix, trix_signal], **fill_kwargs)
-
-    # Name & Category
     trix.name = f"TRIX_{length}_{signal}"
     trix_signal.name = f"TRIXs_{length}_{signal}"
-    trix.category = trix_signal.category = "momentum"
 
     # Prepare DataFrame to return
     df = DataFrame({trix.name: trix, trix_signal.name: trix_signal})
     df.name = f"TRIX_{length}_{signal}"
-    df.category = "momentum"
 
     return df
 

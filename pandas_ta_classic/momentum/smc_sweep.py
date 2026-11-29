@@ -4,11 +4,11 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import Series, concat
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def smc_sweep(
     open_: Series,
     high: Series,
@@ -16,16 +16,10 @@ def smc_sweep(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 15,
     wick_mult: Annotated[float, Bound(gt=0)] = 1.5,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Smart Money Concept Liquidity Sweep"""
     # Validate Arguments
-    open_ = verify_series(open_, length)
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     swing_low = low.rolling(window=length).min().shift(1)
@@ -51,14 +45,9 @@ def smc_sweep(
     known = swing_low.notna() & swing_high.notna() & open_.notna() & high.notna() & low.notna() & close.notna()
     result = Series((bull_sweep + bear_sweep).astype(float), index=close.index).where(known)
 
-    # Offset
-    result = apply_offset(result, offset)
-    result = apply_fill(result, **kwargs)
-
     # Name and Categorize
     _props = f"_{length}_{round(wick_mult, 4)}"
     result.name = f"SMC_SWEEP{_props}"
-    result.category = "momentum"
 
     return result
 

@@ -5,16 +5,11 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, _on_valid_rows, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, _on_valid_rows, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def stoch(
     high: Series,
     low: Series,
@@ -24,17 +19,12 @@ def stoch(
     smooth_k: Annotated[int, Bound(gt=0)] = 3,
     mamode: Annotated[str, OneOf(tuple(ma()))] = "sma",
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Stochastic Oscillator (STOCH)"""
     # Validate arguments
     _ma_windows(mamode, d=d, smooth_k=smooth_k)
     _length = max(k, d, smooth_k)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default mamode; run natively instead of ignoring it
@@ -64,23 +54,15 @@ def stoch(
         stoch_k = _on_valid_rows(stoch, lambda s: ma(mamode, s, length=smooth_k))
         stoch_d = _on_valid_rows(stoch_k, lambda s: ma(mamode, s, length=d))
 
-    # Offset
-    stoch_k, stoch_d = apply_offset([stoch_k, stoch_d], offset)
-
-    stoch_k, stoch_d = apply_fill([stoch_k, stoch_d], **kwargs)
-
-    # Name and Categorize it
     _name = "STOCH"
     _props = f"_{k}_{d}_{smooth_k}"
     stoch_k.name = f"{_name}k{_props}"
     stoch_d.name = f"{_name}d{_props}"
-    stoch_k.category = stoch_d.category = "momentum"
 
     # Prepare DataFrame to return
     data = {stoch_k.name: stoch_k, stoch_d.name: stoch_d}
     df = DataFrame(data)
     df.name = f"{_name}{_props}"
-    df.category = stoch_k.category
     return df
 
 

@@ -6,13 +6,9 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _windows_in_order, nan_on_short_input, pure
 
 
 def _uo_native(high, low, close, fast, medium, slow, fast_w, medium_w, slow_w, drift):
@@ -60,6 +56,7 @@ def _uo_native(high, low, close, fast, medium, slow, fast_w, medium_w, slow_w, d
 
 
 @nan_on_short_input
+@pure
 def uo(
     high: Series,
     low: Series,
@@ -72,18 +69,13 @@ def uo(
     slow_w: Annotated[float, Bound(gt=0)] = 1.0,
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Ultimate Oscillator (UO)"""
     # Validate arguments
     _windows_in_order("uo", fast=fast, medium=medium, slow=slow)
     _length = max(fast, medium, slow)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default drift, fast_w, medium_w, slow_w; run natively instead of ignoring it
@@ -94,14 +86,7 @@ def uo(
     else:
         uo = _uo_native(high, low, close, fast, medium, slow, fast_w, medium_w, slow_w, drift)
 
-    # Offset
-    uo = apply_offset(uo, offset)
-
-    uo = apply_fill(uo, **kwargs)
-
-    # Name and Categorize it
     uo.name = f"UO_{fast}_{medium}_{slow}" + _name_tokens(("fast_w", fast_w, 4.0), ("medium_w", medium_w, 2.0), ("slow_w", slow_w, 1.0))
-    uo.category = "momentum"
 
     return uo
 

@@ -4,25 +4,22 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ema import ema
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def pvo(
     volume: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
     slow: Annotated[int, Bound(gt=0)] = 26,
     signal: Annotated[int, Bound(gt=0)] = 9,
     scalar: Annotated[float, Bound()] = 100,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Percentage Volume Oscillator (PVO)"""
     # Validate Arguments
     _windows_in_order("pvo", fast=fast, slow=slow)
-    volume = verify_series(volume, max(fast, slow, signal))
-    offset = get_offset(offset)
 
     # Calculate Result
     fastma = ema(volume, length=fast)
@@ -33,22 +30,14 @@ def pvo(
     signalma = ema(pvo, length=signal)
     histogram = pvo - signalma
 
-    # Offset
-    pvo, histogram, signalma = apply_offset([pvo, histogram, signalma], offset)
-
-    pvo, histogram, signalma = apply_fill([pvo, histogram, signalma], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{fast}_{slow}_{signal}"
     pvo.name = f"PVO{_props}"
     histogram.name = f"PVOh{_props}"
     signalma.name = f"PVOs{_props}"
-    pvo.category = histogram.category = signalma.category = "momentum"
 
     data = {pvo.name: pvo, histogram.name: histogram, signalma.name: signalma}
     df = DataFrame(data)
     df.name = pvo.name
-    df.category = pvo.category
 
     return df
 

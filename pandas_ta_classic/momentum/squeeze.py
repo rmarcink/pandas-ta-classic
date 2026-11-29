@@ -10,8 +10,8 @@ from pandas_ta_classic.overlap.linreg import linreg
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.trend.decreasing import decreasing
 from pandas_ta_classic.trend.increasing import increasing
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, unsigned_differences, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, Options, _bool_param, _name_tokens, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils import apply_fill, unsigned_differences
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, Options, _bool_param, _name_tokens, _pos_int, nan_on_short_input, pure
 from pandas_ta_classic.volatility.bbands import bbands
 from pandas_ta_classic.volatility.kc import kc
 
@@ -103,6 +103,7 @@ def _squeeze_detailed(df, squeeze_s, kwargs, prefix="SQZ_"):
 
 
 @nan_on_short_input
+@pure
 def squeeze(
     high: Series,
     low: Series,
@@ -115,7 +116,6 @@ def squeeze(
     mom_smooth: Annotated[int, Bound(gt=0)] = 6,
     use_tr: bool | None = None,
     mamode: Annotated[str, OneOf(tuple(ma()))] = "sma",
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(lazybear=Flag(False), asint=Flag(True), detailed=Flag(False))],
 ) -> DataFrame:
     """Indicator: Squeeze Momentum (SQZ)"""
@@ -125,10 +125,6 @@ def squeeze(
     kc_length = _pos_int(kc_length, kc_length, "kc_length", gt=1 if lazybear else 0)
     _ma_windows(mamode, kc_length=kc_length, mom_smooth=mom_smooth)
     _length = max(bb_length, kc_length, mom_length, mom_smooth)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     use_tr = _squeeze_use_tr(use_tr, kwargs, "squeeze")
     asint = kwargs.pop("asint")
@@ -167,14 +163,9 @@ def squeeze(
         squeeze_off = squeeze_off.astype(float)
         no_squeeze = no_squeeze.astype(float)
 
-    # Offset
-    squeeze, squeeze_on, squeeze_off, no_squeeze = apply_offset([squeeze, squeeze_on, squeeze_off, no_squeeze], offset)
-
     # The detailed columns derive from the momentum before the fill (apply_fill fills in place).
     momentum = squeeze.copy() if detailed else None
-    squeeze, squeeze_on, squeeze_off, no_squeeze = apply_fill([squeeze, squeeze_on, squeeze_off, no_squeeze], **kwargs)
 
-    # Name and Categorize it
     _props = "" if use_tr else "hlr"
     _props += f"_{bb_length}_{bb_std}_{kc_length}_{kc_scalar}"
     _props += "_LB" if lazybear else ""
@@ -194,7 +185,6 @@ def squeeze(
     }
     df = DataFrame(data)
     df.name = squeeze.name
-    df.category = squeeze.category = "momentum"
 
     # Detailed Squeeze Series
     if detailed:

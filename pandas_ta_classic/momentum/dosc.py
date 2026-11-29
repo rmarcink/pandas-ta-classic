@@ -7,11 +7,11 @@ from pandas_ta_classic import Imports
 from pandas_ta_classic.momentum.rsi import rsi
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def dosc(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 14,
@@ -19,13 +19,10 @@ def dosc(
     second: Annotated[int, Bound(gt=1)] = 3,
     signal: Annotated[int, Bound(gt=1)] = 9,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Derivative Oscillator (DOSC)"""
     # Validate Arguments
-    close = verify_series(close, length + first + second + signal - 2)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -39,14 +36,7 @@ def dosc(
         signal_ = sma(smoothed, signal)
         dosc = smoothed - signal_
 
-    # Offset
-    dosc = apply_offset(dosc, offset)
-
-    dosc = apply_fill(dosc, **kwargs)
-
-    # Name and Categorize it
     dosc.name = f"DOSC_{length}_{first}_{second}_{signal}"
-    dosc.category = "momentum"
 
     return dosc
 

@@ -4,46 +4,33 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ema import ema
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def eri(
     high: Series,
     low: Series,
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 13,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Elder Ray Index (ERI)"""
     # Validate arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     ema_ = ema(close, length)
     bull = high - ema_
     bear = low - ema_
 
-    # Offset
-    bull, bear = apply_offset([bull, bear], offset)
-
-    bull, bear = apply_fill([bull, bear], **kwargs)
-
-    # Name and Categorize it
     bull.name = f"BULLP_{length}"
     bear.name = f"BEARP_{length}"
-    bull.category = bear.category = "momentum"
 
     # Prepare DataFrame to return
     data = {bull.name: bull, bear.name: bear}
     df = DataFrame(data)
     df.name = f"ERI_{length}"
-    df.category = bull.category
 
     return df
 

@@ -8,8 +8,7 @@ from pandas_ta_classic import Imports
 from pandas_ta_classic.momentum.roc import roc
 from pandas_ta_classic.momentum.rsi import rsi
 from pandas_ta_classic.statistics.percentrank import percentrank
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, pure
 from pandas_ta_classic.utils._njit import njit
 
 
@@ -39,19 +38,17 @@ def _streak(close: np.ndarray) -> np.ndarray:
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def crsi(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 3,
     streak: Annotated[int, Bound(gt=1)] = 2,
     rank: Annotated[int, Bound(gt=1)] = 100,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Connors Relative Strength Index (CRSI)"""
     # Validate Arguments
-    close = verify_series(close, max(length, streak, rank) + 1)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -65,14 +62,7 @@ def crsi(
         change_rank = percentrank(change, rank)
         crsi = (price_rsi + streak_rsi + change_rank) / 3.0
 
-    # Offset
-    crsi = apply_offset(crsi, offset)
-
-    crsi = apply_fill(crsi, **kwargs)
-
-    # Name and Categorize it
     crsi.name = f"CRSI_{length}_{streak}_{rank}"
-    crsi.category = "momentum"
 
     return crsi
 

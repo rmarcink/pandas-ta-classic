@@ -4,23 +4,20 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def rocr100(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Rate of Change Ratio * 100 (ROCR100)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -30,14 +27,7 @@ def rocr100(
     else:
         rocr100_ = 100 * (close / close.shift(length))
 
-    # Offset
-    rocr100_ = apply_offset(rocr100_, offset)
-
-    rocr100_ = apply_fill(rocr100_, **kwargs)
-
-    # Name and Categorize it
     rocr100_.name = f"ROCR100_{length}"
-    rocr100_.category = "momentum"
 
     return rocr100_
 

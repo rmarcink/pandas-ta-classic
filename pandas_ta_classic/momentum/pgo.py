@@ -5,26 +5,21 @@ from pandas import Series
 
 from pandas_ta_classic.overlap.ema import ema
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 from pandas_ta_classic.volatility.atr import atr
 
 
 @nan_on_short_input
+@pure
 def pgo(
     high: Series,
     low: Series,
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Pretty Good Oscillator (PGO)"""
     # Validate arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     _atr = atr(high, low, close, length)
@@ -36,14 +31,7 @@ def pgo(
     pgo /= smoothed_atr
     pgo = pgo.mask(smoothed_atr == 0, 0.0)
 
-    # Offset
-    pgo = apply_offset(pgo, offset)
-
-    pgo = apply_fill(pgo, **kwargs)
-
-    # Name and Categorize it
     pgo.name = f"PGO_{length}"
-    pgo.category = "momentum"
 
     return pgo
 

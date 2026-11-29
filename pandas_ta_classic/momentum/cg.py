@@ -4,36 +4,26 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, _sliding_weighted_ma, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, _sliding_weighted_ma, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def cg(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Center of Gravity (CG)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     coefficients = np.array([length - i for i in range(length)])
     numerator = -_sliding_weighted_ma(close, length, coefficients)
     cg = numerator / close.rolling(length).sum()
 
-    # Offset
-    cg = apply_offset(cg, offset)
-
-    cg = apply_fill(cg, **kwargs)
-
-    # Name and Categorize it
     cg.name = f"CG_{length}"
-    cg.category = "momentum"
 
     return cg
 

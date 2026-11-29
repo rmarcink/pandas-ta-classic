@@ -6,17 +6,14 @@ from pandas import DataFrame, Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input, pure
 from pandas_ta_classic.utils._math import _zero_small
 
 
 @nan_on_short_input
+@pure
 def dm(
     high: Series,
     low: Series,
@@ -24,15 +21,11 @@ def dm(
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'rma',
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: DM"""
     # Validate Arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # TA-Lib cannot express a non-default drift, mamode; run natively instead of ignoring it
     if Imports["talib"] and talib and mamode == "rma" and drift == 1:
@@ -61,10 +54,6 @@ def dm(
             pos = ma(mamode, pos_, length=length)
             neg = ma(mamode, neg_, length=length)
 
-    # Offset
-    pos, neg = apply_offset([pos, neg], offset)
-    pos, neg = apply_fill([pos, neg], **kwargs)
-
     _params = f"_{length}"
     data = {
         f"PLUS_DM{_params}": pos,
@@ -73,7 +62,6 @@ def dm(
 
     dmdf = DataFrame(data)
     dmdf.name = f"DM{_params}"
-    dmdf.category = "momentum"
 
     return dmdf
 

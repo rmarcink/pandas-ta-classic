@@ -4,28 +4,23 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _pos_int, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def willr(
     high: Series,
     low: Series,
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Williams' Percent R (WILLR)"""
     # Validate arguments
     min_periods = _pos_int(kwargs.get("min_periods"), length, "min_periods", gt=None, ge=0, lt=length + 1)
     _length = max(length, min_periods)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib and min_periods == length:
@@ -50,14 +45,7 @@ def willr(
         willr = 100 * ((close - lowest_low) / window_range.where(window_range != 0) - 1)
         willr = willr.mask(window_range == 0, 0.0)
 
-    # Offset
-    willr = apply_offset(willr, offset)
-
-    willr = apply_fill(willr, **kwargs)
-
-    # Name and Categorize it
     willr.name = f"WILLR_{length}"
-    willr.category = "momentum"
 
     return willr
 

@@ -6,32 +6,26 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     tal_ma,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import _TAL_MA_TYPES, Bound, Flag, OneOf, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import _TAL_MA_TYPES, Bound, Flag, OneOf, _windows_in_order, nan_on_short_input, pure
 from pandas_ta_classic.utils._keywords import _MA_OPTIONS
 
 
 @nan_on_short_input
+@pure
 def apo(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
     slow: Annotated[int, Bound(gt=0)] = 26,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Absolute Price Oscillator (APO)"""
     # Validate Arguments
     _windows_in_order("apo", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow))
     _ma_windows(mamode, fast=fast)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib has no hma, rma, zlma, ..., nor an option the chosen MA reads (ema's
@@ -46,14 +40,7 @@ def apo(
         slowma = ma(mamode, close, length=slow, **ma_kwargs)
         apo = fastma - slowma
 
-    # Offset
-    apo = apply_offset(apo, offset)
-
-    apo = apply_fill(apo, **kwargs)
-
-    # Name and Categorize it
     apo.name = f"APO_{fast}_{slow}"
-    apo.category = "momentum"
 
     return apo
 

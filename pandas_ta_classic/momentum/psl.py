@@ -5,35 +5,28 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @skip_leading_nan("close")
+@pure
 def psl(
     close: Series,
     open_: Series | None = None,
     length: Annotated[int, Bound(gt=0)] = 12,
     scalar: Annotated[float, Bound(gt=0)] = 100,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Psychological Line (PSL)"""
     # Validate Arguments
-    close = verify_series(close, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     if open_ is not None:
-        open_ = verify_series(open_)
         diff = np.sign(close - open_)
     else:
         diff = np.sign(close.diff(drift))
@@ -45,15 +38,8 @@ def psl(
     psl = scalar * diff.rolling(length).sum()
     psl /= length
 
-    # Offset
-    psl = apply_offset(psl, offset)
-
-    psl = apply_fill(psl, **kwargs)
-
-    # Name and Categorize it
     _props = f"_{length}"
     psl.name = f"PSL{_props}"
-    psl.category = "momentum"
 
     return psl
 

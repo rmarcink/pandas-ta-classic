@@ -5,8 +5,7 @@ import numpy as np
 from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _windows_in_order, nan_on_short_input, pure
 
 # TA-Lib MA type integer → string kind for the native path. KAMA (6) and
 # MAMA (7) have no native equivalent here; they need TA-Lib.
@@ -22,6 +21,7 @@ _MATYPE_TO_KIND = {
 
 
 @nan_on_short_input
+@pure
 def macdext(
     close: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
@@ -31,7 +31,6 @@ def macdext(
     slowmatype: Annotated[int, Bound(ge=0, lt=9)] = 1,  # TA-Lib MA_Type 0..8
     signalmatype: Annotated[int, Bound(ge=0, lt=9)] = 1,  # TA-Lib MA_Type 0..8
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: MACD Extended (MACDEXT)
@@ -42,8 +41,6 @@ def macdext(
     """
     # Validate Arguments
     _windows_in_order("macdext", fast=fast, slow=slow)
-    close = verify_series(close, slow + signal)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -79,12 +76,6 @@ def macdext(
     signal_series = Series(np.array(signal_line, dtype=float), index=close.index)
     histogram_series = Series(np.array(histogram, dtype=float), index=close.index)
 
-    # Offset
-    macd_series, signal_series, histogram_series = apply_offset([macd_series, signal_series, histogram_series], offset)
-
-    # Handle fills
-    macd_series, signal_series, histogram_series = apply_fill([macd_series, signal_series, histogram_series], **kwargs)
-
     # Name and Categorize
     _params = f"_{fast}_{slow}_{signal}" + _name_tokens(
         ("fastmatype", fastmatype, 1), ("slowmatype", slowmatype, 1), ("signalmatype", signalmatype, 1)
@@ -92,7 +83,6 @@ def macdext(
     macd_series.name = f"MACDEXT{_params}"
     signal_series.name = f"MACDEXTs{_params}"
     histogram_series.name = f"MACDEXTh{_params}"
-    macd_series.category = signal_series.category = histogram_series.category = "momentum"
 
     df = DataFrame(
         {
@@ -103,7 +93,6 @@ def macdext(
         index=close.index,
     )
     df.name = f"MACDEXT{_params}"
-    df.category = "momentum"
     return df
 
 

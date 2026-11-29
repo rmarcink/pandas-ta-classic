@@ -4,25 +4,22 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.momentum.trix import trix
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def trixh(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 18,
     signal: Annotated[int, Bound(gt=0)] = 9,
     scalar: Annotated[float, Bound()] = 100,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: TRIX Histogram (TRIXH)"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     # Calculate TRIX (returns DataFrame with TRIX and signal)
@@ -38,17 +35,9 @@ def trixh(
     # Calculate histogram
     histogram = trix_line - trix_signal
 
-    # Offset
-    trix_line, trix_signal, histogram = apply_offset([trix_line, trix_signal, histogram], offset)
-
-    # Handle fills
-    trix_line, trix_signal, histogram = apply_fill([trix_line, trix_signal, histogram], **kwargs)
-
-    # Name and Categorize it
     trix_line.name = f"TRIX_{length}_{signal}"
     trix_signal.name = f"TRIXs_{length}_{signal}"
     histogram.name = f"TRIXh_{length}_{signal}"
-    trix_line.category = trix_signal.category = histogram.category = "momentum"
 
     # Prepare DataFrame to return
     data = {
@@ -58,7 +47,6 @@ def trixh(
     }
     df = DataFrame(data)
     df.name = f"TRIXH_{length}_{signal}"
-    df.category = "momentum"
 
     return df
 

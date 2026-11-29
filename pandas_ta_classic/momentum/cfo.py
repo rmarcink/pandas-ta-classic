@@ -4,42 +4,27 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.linreg import linreg
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def cfo(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 9,
     scalar: Annotated[float, Bound()] = 100,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Chande Forecast Oscillator (CFO)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Finding linear regression of Series
     _linreg = linreg(close, length=length, tsf=True)
     cfo = scalar * (close - _linreg)
     cfo /= close
 
-    # Offset
-    cfo = apply_offset(cfo, offset)
-
-    cfo = apply_fill(cfo, **kwargs)
-
-    # Name and Categorize it
     cfo.name = f"CFO_{length}"
-    cfo.category = "momentum"
 
     return cfo
 

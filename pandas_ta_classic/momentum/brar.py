@@ -4,17 +4,14 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     degenerate_div,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def brar(
     open_: Series,
     high: Series,
@@ -23,17 +20,11 @@ def brar(
     length: Annotated[int, Bound(gt=0)] = 26,
     scalar: Annotated[float, Bound()] = 100,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: BRAR (BRAR)"""
     # Validate Arguments
-    open_ = verify_series(open_, length)
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # All four differences are exact: an epsilon in a numerator would make a
     # fully flat window divide eps / 0 and read inf instead of the 0.0 marker.
@@ -56,21 +47,13 @@ def brar(
     cyl_sum = cyl.rolling(length).sum()
     br = scalar * degenerate_div(hcy.rolling(length).sum(), cyl_sum)
 
-    # Offset
-    ar, br = apply_offset([ar, br], offset)
-
-    ar, br = apply_fill([ar, br], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{length}"
     ar.name = f"AR{_props}"
     br.name = f"BR{_props}"
-    ar.category = br.category = "momentum"
 
     # Prepare DataFrame to return
     brardf = DataFrame({ar.name: ar, br.name: br})
     brardf.name = f"BRAR{_props}"
-    brardf.category = "momentum"
 
     return brardf
 

@@ -5,13 +5,7 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, degenerate_zero, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, degenerate_zero, nan_on_short_input, pure
 
 from .rsi import rsi
 
@@ -37,15 +31,14 @@ def _stochrsi_result_df(k_series, d_series, length, rsi_length, k, d):
     _props = f"_{length}_{rsi_length}_{k}_{d}"
     k_series.name = f"{_name}k{_props}"
     d_series.name = f"{_name}d{_props}"
-    k_series.category = d_series.category = "momentum"
     data = {k_series.name: k_series, d_series.name: d_series}
     df = DataFrame(data)
     df.name = f"{_name}{_props}"
-    df.category = k_series.category
     return df
 
 
 @nan_on_short_input
+@pure
 def stochrsi(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
@@ -54,13 +47,10 @@ def stochrsi(
     d: Annotated[int, Bound(gt=0)] = 3,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Stochastic RSI Oscillator (STOCHRSI)"""
     # Validate arguments
-    close = verify_series(close, max(length, rsi_length, k, d))
-    offset = get_offset(offset)
     _ma_windows(mamode, k=k, d=d)
 
     # TA-Lib STOCHRSI folds the %K range and its smoothing into one period
@@ -74,7 +64,6 @@ def stochrsi(
         fastk, fastd = _STOCHRSI(close, timeperiod=rsi_length, fastk_period=length, fastd_period=d)
         stochrsi_k = Series(fastk, index=close.index)
         stochrsi_d = Series(fastd, index=close.index)
-        stochrsi_k, stochrsi_d = apply_offset([stochrsi_k, stochrsi_d], offset)
         return _stochrsi_result_df(stochrsi_k, stochrsi_d, length, rsi_length, k, d)
 
     # Calculate Result
@@ -92,11 +81,6 @@ def stochrsi(
 
     stochrsi_k = ma(mamode, stoch, length=k)
     stochrsi_d = ma(mamode, stochrsi_k, length=d)
-
-    # Offset
-    stochrsi_k, stochrsi_d = apply_offset([stochrsi_k, stochrsi_d], offset)
-
-    stochrsi_k, stochrsi_d = apply_fill([stochrsi_k, stochrsi_d], **kwargs)
 
     return _stochrsi_result_df(stochrsi_k, stochrsi_d, length, rsi_length, k, d)
 

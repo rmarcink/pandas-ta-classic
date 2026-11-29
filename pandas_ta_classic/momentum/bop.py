@@ -4,16 +4,11 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def bop(
     open_: Series,
     high: Series,
@@ -21,16 +16,10 @@ def bop(
     close: Series,
     scalar: Annotated[float, Bound()] = 1,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Balance of Power (BOP)"""
     # Validate Arguments
-    open_ = verify_series(open_)
-    high = verify_series(high)
-    low = verify_series(low)
-    close = verify_series(close)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default scalar; run natively instead of ignoring it
@@ -46,14 +35,7 @@ def bop(
         # TA-Lib returns 0 there, where the division gives 0/0.
         bop = bop.where(high != low, 0.0)
 
-    # Offset
-    bop = apply_offset(bop, offset)
-
-    bop = apply_fill(bop, **kwargs)
-
-    # Name and Categorize it
     bop.name = "BOP"
-    bop.category = "momentum"
 
     return bop
 

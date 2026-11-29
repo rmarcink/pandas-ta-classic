@@ -4,26 +4,22 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.vwma import vwma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def vwmacd(
     close: Series,
     volume: Series,
     fast: Annotated[int, Bound(gt=0)] = 12,
     slow: Annotated[int, Bound(gt=0)] = 26,
     signal: Annotated[int, Bound(gt=0)] = 9,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Volume Weighted MACD (VWMACD)"""
     # Validate arguments
     _windows_in_order("vwmacd", fast=fast, slow=slow)
-    close = verify_series(close, max(fast, slow, signal))
-    volume = verify_series(volume, max(fast, slow, signal))
-    offset = get_offset(offset)
 
     # Calculate Result
     # Volume weighted moving averages
@@ -39,18 +35,10 @@ def vwmacd(
     # Histogram
     histogram = vwmacd - signal_line
 
-    # Offset
-    vwmacd, signal_line, histogram = apply_offset([vwmacd, signal_line, histogram], offset)
-
-    # Handle fills
-    vwmacd, signal_line, histogram = apply_fill([vwmacd, signal_line, histogram], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{fast}_{slow}_{signal}"
     vwmacd.name = f"VWMACD{_props}"
     signal_line.name = f"VWMACDs{_props}"
     histogram.name = f"VWMACDh{_props}"
-    vwmacd.category = signal_line.category = histogram.category = "momentum"
 
     # Prepare DataFrame to return
     data = {
@@ -60,7 +48,6 @@ def vwmacd(
     }
     df = DataFrame(data)
     df.name = f"VWMACD{_props}"
-    df.category = "momentum"
 
     return df
 

@@ -5,11 +5,11 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def stoch_mi(
     high: Series,
     low: Series,
@@ -19,17 +19,12 @@ def stoch_mi(
     slow: Annotated[int, Bound(gt=1)] = 25,
     signal: Annotated[int, Bound(gt=1)] = 9,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Stochastic Momentum Index (STOCH_MI)"""
     # Validate Arguments
     _windows_in_order("stoch_mi", fast=fast, slow=slow)
     _length = length + fast + slow + signal - 3
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -49,20 +44,12 @@ def stoch_mi(
         smi = (100 * distance / half_range.where(half_range > 0)).mask(half_range <= 0, 0.0)
         smi_signal = ema(smi, signal)
 
-    # Offset
-    smi, smi_signal = apply_offset([smi, smi_signal], offset)
-
-    smi, smi_signal = apply_fill([smi, smi_signal], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{length}_{fast}_{slow}_{signal}"
     smi.name = f"STOCHMI{_props}"
     smi_signal.name = f"STOCHMIs{_props}"
-    smi.category = smi_signal.category = "momentum"
 
     df = DataFrame({smi.name: smi, smi_signal.name: smi_signal})
     df.name = f"STOCHMI{_props}"
-    df.category = "momentum"
 
     return df
 

@@ -5,13 +5,7 @@ import numpy as np
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.hl2 import hl2
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
 
 
@@ -33,20 +27,17 @@ def _fisher_loop(pos_arr, m, length):
 
 @nan_on_short_input
 @skip_leading_nan("high", "low", interior=True)
+@pure
 def fisher(
     high: Series,
     low: Series,
     length: Annotated[int, Bound(gt=0)] = 9,
     signal: Annotated[int, Bound(gt=0)] = 1,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Fisher Transform (FISHT)"""
     # Validate Arguments
     _length = max(length, signal)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     hl2_ = hl2(high, low)
@@ -66,22 +57,14 @@ def fisher(
     fisher = Series(fisher_arr, index=high.index)
     signalma = fisher.shift(signal)
 
-    # Offset
-    fisher, signalma = apply_offset([fisher, signalma], offset)
-
-    fisher, signalma = apply_fill([fisher, signalma], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{length}_{signal}"
     fisher.name = f"FISHERT{_props}"
     signalma.name = f"FISHERTs{_props}"
-    fisher.category = signalma.category = "momentum"
 
     # Prepare DataFrame to return
     data = {fisher.name: fisher, signalma.name: signalma}
     df = DataFrame(data)
     df.name = f"FISHERT{_props}"
-    df.category = fisher.category
 
     return df
 

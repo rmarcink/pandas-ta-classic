@@ -4,23 +4,20 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def slope(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 1,
     as_angle: Annotated[bool, Flag()] = False,
     to_degrees: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Slope"""
     # Validate arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     slope = close.diff(length) / length
@@ -29,14 +26,7 @@ def slope(
         if to_degrees:
             slope *= 180 / np.pi
 
-    # Offset
-    slope = apply_offset(slope, offset)
-
-    slope = apply_fill(slope, **kwargs)
-
-    # Name and Categorize it
     slope.name = f"SLOPE_{length}" if not as_angle else f"ANGLE{'d' if to_degrees else 'r'}_{length}"
-    slope.category = "momentum"
 
     return slope
 

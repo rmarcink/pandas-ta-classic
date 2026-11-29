@@ -4,30 +4,21 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.linreg import linreg
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def cti(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 12,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Correlation Trend Indicator"""
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     cti = linreg(close, length=length, r=True)
 
-    # Offset
-    cti = apply_offset(cti, offset)
-
-    cti = apply_fill(cti, **kwargs)
-
     cti.name = f"CTI_{length}"
-    cti.category = "momentum"
     return cti
 
 

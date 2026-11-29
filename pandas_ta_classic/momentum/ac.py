@@ -6,11 +6,11 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.momentum.ao import ao
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def ac(
     high: Series,
     low: Series,
@@ -18,16 +18,12 @@ def ac(
     slow: Annotated[int, Bound(gt=0)] = 34,
     signal: Annotated[int, Bound(gt=1)] = 5,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Accelerator Oscillator (AC)"""
     # Validate Arguments
     _windows_in_order("ac", fast=fast, slow=slow)
     _length = slow + signal - 1
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -39,14 +35,7 @@ def ac(
         ao_signal = sma(ao_, signal)
         ac = ao_ - ao_signal
 
-    # Offset
-    ac = apply_offset(ac, offset)
-
-    ac = apply_fill(ac, **kwargs)
-
-    # Name and Categorize it
     ac.name = f"AC_{fast}_{slow}_{signal}"
-    ac.category = "momentum"
 
     return ac
 

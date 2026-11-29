@@ -5,8 +5,7 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, nan_on_short_input, pure
 
 
 def _swing_index(open_: Series, high: Series, low: Series, close: Series, limit: float) -> Series:
@@ -33,6 +32,7 @@ def _swing_index(open_: Series, high: Series, low: Series, close: Series, limit:
 
 
 @nan_on_short_input
+@pure
 def si(
     open_: Series,
     high: Series,
@@ -40,16 +40,10 @@ def si(
     close: Series,
     limit: Annotated[float, Bound(gt=0)] = 3.0,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Wilder Swing Index (SI)"""
     # Validate Arguments
-    open_ = verify_series(open_, 2)
-    high = verify_series(high, 2)
-    low = verify_series(low, 2)
-    close = verify_series(close, 2)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -59,14 +53,7 @@ def si(
     else:
         si = _swing_index(open_, high, low, close, limit)
 
-    # Offset
-    si = apply_offset(si, offset)
-
-    si = apply_fill(si, **kwargs)
-
-    # Name and Categorize it
     si.name = "SI" + _name_tokens(("limit", limit, 3.0))
-    si.category = "momentum"
 
     return si
 

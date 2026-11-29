@@ -4,24 +4,20 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def imi(
     open_: Series,
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 14,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Intraday Momentum Index (IMI)"""
     # Validate Arguments
-    open_ = verify_series(open_, length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -36,14 +32,7 @@ def imi(
         # A window of bodiless bars has no momentum either way: TA-Lib's IMI reads 50.
         imi = (100 * gains / total.where(total != 0)).mask(total == 0, 50.0)
 
-    # Offset
-    imi = apply_offset(imi, offset)
-
-    imi = apply_fill(imi, **kwargs)
-
-    # Name and Categorize it
     imi.name = f"IMI_{length}"
-    imi.category = "momentum"
 
     return imi
 

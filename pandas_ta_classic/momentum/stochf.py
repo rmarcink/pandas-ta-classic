@@ -5,13 +5,7 @@ from pandas import DataFrame, Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, _on_valid_rows, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, _on_valid_rows, nan_on_short_input, pure
 
 
 def _stochf_native(high, low, close, fastk, fastd, mamode):
@@ -39,6 +33,7 @@ def _stochf_native(high, low, close, fastk, fastd, mamode):
 
 
 @nan_on_short_input
+@pure
 def stochf(
     high: Series,
     low: Series,
@@ -47,16 +42,11 @@ def stochf(
     fastd: Annotated[int, Bound(gt=0)] = 3,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Stochastic Fast (STOCHF)"""
     # Validate Arguments
     _length = max(fastk, fastd)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
     _ma_windows(mamode, fastd=fastd)
 
     # Calculate Result
@@ -69,22 +59,14 @@ def stochf(
         result = _stochf_native(high, low, close, fastk, fastd, mamode)
         fastk_, fastd_ = result
 
-    # Offset
-    fastk_, fastd_ = apply_offset([fastk_, fastd_], offset)
-
-    fastk_, fastd_ = apply_fill([fastk_, fastd_], **kwargs)
-
-    # Name and Categorize it
     _name = "STOCHF"
     _params = f"_{fastk}_{fastd}"
     fastk_.name = f"{_name}k{_params}"
     fastd_.name = f"{_name}d{_params}"
-    fastk_.category = fastd_.category = "momentum"
 
     data = {fastk_.name: fastk_, fastd_.name: fastd_}
     df = DataFrame(data)
     df.name = f"{_name}{_params}"
-    df.category = fastk_.category
 
     return df
 

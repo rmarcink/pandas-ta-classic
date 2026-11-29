@@ -6,30 +6,24 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.rma import rma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def cmo(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
     scalar: Annotated[float, Bound()] = 100,
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Chande Momentum Oscillator (CMO)"""
     # Validate Arguments
-    close = verify_series(close, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default drift, scalar; run natively instead of ignoring it
@@ -54,14 +48,7 @@ def cmo(
         denominator = pos_ + neg_
         cmo = (scalar * (pos_ - neg_) / denominator).mask(denominator == 0, 0.0)
 
-    # Offset
-    cmo = apply_offset(cmo, offset)
-
-    cmo = apply_fill(cmo, **kwargs)
-
-    # Name and Categorize it
     cmo.name = f"CMO_{length}"
-    cmo.category = "momentum"
 
     return cmo
 

@@ -5,13 +5,7 @@ from pandas import Series
 
 from pandas_ta_classic.overlap.linreg import linreg
 from pandas_ta_classic.overlap.ma import ma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input, pure
 from pandas_ta_classic.volatility.rvi import rvi
 
 
@@ -59,6 +53,7 @@ def _inertia_rvi_mode(close, high, low, rvi_length, scalar, refined, thirds, mam
 
 
 @nan_on_short_input
+@pure
 def inertia(
     close: Series,
     high: Series | None = None,
@@ -69,7 +64,6 @@ def inertia(
     refined: Annotated[bool, Flag()] = False,
     thirds: Annotated[bool, Flag()] = False,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Inertia (INERTIA)"""
@@ -78,33 +72,21 @@ def inertia(
     if refined and thirds:
         raise ValueError("inertia() refined and thirds are alternative modes; pass at most one")
     _length = max(length, rvi_length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
-    if refined or thirds:
-        # Not given at all is a caller error: both modes are defined over
-        # high/low, and returning None made inertia(close, refined=True) look
-        # like an ordinary short-input result.
-        if high is None or low is None:
-            mode = "refined" if refined else "thirds"
-            raise ValueError(f"inertia() {mode}=True needs both high and low")
-        high = verify_series(high, _length)
-        low = verify_series(low, _length)
+    # Not given at all is a caller error: both modes are defined over
+    # high/low, and returning None made inertia(close, refined=True) look
+    # like an ordinary short-input result.
+    if (refined or thirds) and (high is None or low is None):
+        mode = "refined" if refined else "thirds"
+        raise ValueError(f"inertia() {mode}=True needs both high and low")
 
     # Calculate Result
     _mode, rvi_ = _inertia_rvi_mode(close, high, low, rvi_length, scalar, refined, thirds, mamode)
 
     inertia = linreg(rvi_, length=length)
 
-    # Offset
-    inertia = apply_offset(inertia, offset)
-
-    inertia = apply_fill(inertia, **kwargs)
-
-    # Name & Category
     _props = f"_{length}_{rvi_length}"
     inertia.name = f"INERTIA{_mode}{_props}"
-    inertia.category = "momentum"
 
     return inertia
 

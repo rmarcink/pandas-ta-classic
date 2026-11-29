@@ -4,38 +4,26 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.ma import ma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, OneOf, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, OneOf, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def bias(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 26,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Bias (BIAS)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
-    # The fill applies to the result only: forwarded, it filled the inner warm-up and changed real values
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
 
     # Calculate Result
     bma = ma(mamode, close, length=length, **kwargs)
     bias = (close / bma) - 1
 
-    # Offset
-    bias = apply_offset(bias, offset)
-
-    bias = apply_fill(bias, **fill_kwargs)
-
-    # Name and Categorize it
     bias.name = f"BIAS_{bma.name}"
-    bias.category = "momentum"
 
     return bias
 

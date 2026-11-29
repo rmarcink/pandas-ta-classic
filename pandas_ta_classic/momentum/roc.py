@@ -4,26 +4,23 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, pure
 
 from .mom import mom
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def roc(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
     scalar: Annotated[float, Bound(gt=0)] = 100,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Rate of Change (ROC)"""
     # Validate Arguments
-    close = verify_series(close, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default scalar; run natively instead of ignoring it
@@ -34,14 +31,7 @@ def roc(
     else:
         roc = scalar * mom(close=close, length=length) / close.shift(length)
 
-    # Offset
-    roc = apply_offset(roc, offset)
-
-    roc = apply_fill(roc, **kwargs)
-
-    # Name and Categorize it
     roc.name = f"ROC_{length}"
-    roc.category = "momentum"
 
     return roc
 

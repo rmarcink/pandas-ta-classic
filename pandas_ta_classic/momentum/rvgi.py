@@ -4,16 +4,11 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.swma import swma
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def rvgi(
     open_: Series,
     high: Series,
@@ -21,17 +16,11 @@ def rvgi(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 14,
     swma_length: Annotated[int, Bound(gt=0)] = 4,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Relative Vigor Index (RVGI)"""
     # Validate Arguments
     _length = max(length, swma_length)
-    open_ = verify_series(open_, _length)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Both stay exact differences. An epsilon in the denominator survives the
     # swma and the rolling sum as dust rather than a zero, so a window with no
@@ -54,22 +43,13 @@ def rvgi(
     signal = swma(rvgi, length=swma_length)
     histogram = rvgi - signal
 
-    # Offset
-    rvgi, signal, histogram = apply_offset([rvgi, signal, histogram], offset)
-
-    # Handle fills
-    rvgi, signal, histogram = apply_fill([rvgi, signal, histogram], **kwargs)
-
-    # Name & Category
     rvgi.name = f"RVGI_{length}_{swma_length}"
     signal.name = f"RVGIs_{length}_{swma_length}"
     histogram.name = f"RVGIh_{length}_{swma_length}"
-    rvgi.category = signal.category = histogram.category = "momentum"
 
     # Prepare DataFrame to return
     df = DataFrame({histogram.name: histogram, rvgi.name: rvgi, signal.name: signal})
     df.name = f"RVGI_{length}_{swma_length}"
-    df.category = rvgi.category
 
     return df
 

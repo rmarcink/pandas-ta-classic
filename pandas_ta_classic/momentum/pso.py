@@ -6,11 +6,11 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ema import ema
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def pso(
     high: Series,
     low: Series,
@@ -18,16 +18,11 @@ def pso(
     length: Annotated[int, Bound(gt=0)] = 8,
     smooth: Annotated[int, Bound(gt=0)] = 5,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Premier Stochastic Oscillator (PSO)"""
     # Validate Arguments
     _length = length + 2 * (smooth - 1)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -44,14 +39,7 @@ def pso(
         growth = np.exp(smoothed)
         pso = (growth - 1) / (growth + 1)
 
-    # Offset
-    pso = apply_offset(pso, offset)
-
-    pso = apply_fill(pso, **kwargs)
-
-    # Name and Categorize it
     pso.name = f"PSO_{length}_{smooth}"
-    pso.category = "momentum"
 
     return pso
 
