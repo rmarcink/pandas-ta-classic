@@ -92,10 +92,10 @@ def test_a_declared_bound_is_the_one_enforced(name, param, value, accepted):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             getattr(ta, name)(**inputs(name, _EDGE_FRAME), **{param: value})
-        error = None
+        error = ""
     except ValueError as raised:  # any other exception fails the test as it is
         error = str(raised)
-    rejected = error is not None and f"{name}() {param} must be " in error
+    rejected = f"{name}() {param} must be " in error
     if accepted:
         assert not rejected, f"{name}({param}={value!r}) is inside the declared bound but rejected: {error}"
     else:
