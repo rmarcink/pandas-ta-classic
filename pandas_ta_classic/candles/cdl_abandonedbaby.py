@@ -12,7 +12,7 @@ from pandas_ta_classic.candles._cdl_math import (
     run_pattern,
 )
 from pandas_ta_classic.utils._core import _number
-from pandas_ta_classic.utils._njit import njit
+from pandas_ta_classic.utils._njit import fma, njit
 
 
 @njit(cache=True)
@@ -43,7 +43,7 @@ def _detect_nb(real_body, color, close, hi, lo, body_long_2, body_doji_1, body_s
                     color[i - 2] == -1
                     and color[i] == 1
                     # 3rd closes well within 1st rb
-                    and close[i] > close[i - 2] + real_body[i - 2] * penetration
+                    and close[i] > fma(real_body[i - 2], penetration, close[i - 2])  # TA-Lib: one rounding
                     # downside candle gap between 1st and 2nd
                     and hi[i - 1] < lo[i - 2]
                     # upside candle gap between 2nd and 3rd
