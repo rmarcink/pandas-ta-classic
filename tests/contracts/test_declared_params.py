@@ -1,6 +1,6 @@
 """Declared parameters (``length: Annotated[int, Bound(gt=1)] = 10``, issue #397).
 
-Four contracts:
+Five contracts:
 
 * a declared bound is the one the indicator enforces: the value just inside it
   is accepted and the value just outside it rejected, so a body check stricter
@@ -8,6 +8,10 @@ Four contracts:
   body accepted only 2 and 3, and ``ta.defaults()`` reported the wrong range).
   The edges come from the declaration, so a bound changed in the declaration
   itself is not caught here;
+* the smallest values have a meaning that does not come from the declaration:
+  a window of one bar has its closed form (an average of one bar is the bar),
+  and a factor a column is affine in (a band's width, a scaled output) stays
+  affine at 1 and 0.5, so a bound tightened to ``gt=1`` fails;
 * every sweep that finds parameters by scraping the body for validation calls
   also finds the declared ones (moving ``_pos_int(length, 10, ...)`` into the
   signature silently dropped 221 parametrized tests until the scrapers read the
@@ -27,6 +31,7 @@ import typing
 import warnings
 from typing import Annotated, Any
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -100,6 +105,118 @@ def test_a_declared_bound_is_the_one_enforced(name, param, value, accepted):
         assert not rejected, f"{name}({param}={value!r}) is inside the declared bound but rejected: {error}"
     else:
         assert rejected, f"{name}({param}={value!r}) is outside the declared bound but not rejected: {error}"
+
+
+# A window of one bar has a closed form: an average of one bar is the bar, its spread is 0, a change
+# over one bar is the one-bar change. Each holds by the definition, not by measuring the indicator.
+def _one_bar(df: pd.DataFrame) -> dict[str, tuple[dict, pd.Series]]:
+    c, h, l = df["close"], df["high"], df["low"]
+    prev = c.shift(1)
+    same = {name: c for name in ("sma", "ema", "rma", "wma", "dema", "tema", "trima", "t3", "zlma", "fwma", "pwma", "sinwma", "swma", "alma", "vidya")}
+    same.update({name: c for name in ("midpoint", "rolling_max", "rolling_min", "rolling_sum", "median", "quantile")})
+    zero = {name: c * 0 for name in ("mad", "md", "entropy", "bias")}
+    changes = {"mom": c - prev, "roc": 100 * (c - prev) / prev, "rocp": (c - prev) / prev, "rocr": c / prev, "rocr100": 100 * c / prev}
+    cases = {name: ({"close": c}, form) for name, form in {**same, **zero, **changes}.items()}
+    cases["midprice"] = ({"high": h, "low": l}, (h + l) / 2)
+    return cases
+
+
+_ONE_BAR_FRAME = spy(400)
+_ONE_BAR = _one_bar(_ONE_BAR_FRAME)
+# Worst relative difference measured: 1.2e-15 (t3, whose three EMA weights sum to 1 in floating point).
+_ONE_BAR_RTOL = 2e-14
+
+
+@pytest.mark.parametrize("name", sorted(_ONE_BAR))
+def test_a_window_of_one_bar_has_its_closed_form(name):
+    """``length=1`` is accepted where it means something, and means it: a bound tightened to
+    ``gt=1`` fails here, which a test reading the bound from the declaration cannot see."""
+    series, expected = _ONE_BAR[name]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        result = getattr(ta, name)(**series, length=1)
+    result = result.iloc[:, 0] if isinstance(result, pd.DataFrame) else result
+    pd.testing.assert_series_equal(result, expected, check_names=False, rtol=_ONE_BAR_RTOL, atol=0)
+
+
+def _real_factor_cases() -> list[tuple[str, str]]:
+    """Declared real parameters without an upper bound (``scalar``, ``multiplier``, ``std``). Not filtered on the
+    lower bound: a factor declared ``gt=1`` by mistake stays in the sweep and fails at 0.5."""
+    return [
+        (name, param)
+        for name in DECLARING
+        for param, spec in declared(name).items()
+        if isinstance(spec.marker, Bound) and not spec.integer and spec.marker.lt is None
+    ]
+
+
+def _with(name: str, param: str, value: float) -> pd.DataFrame:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        result = getattr(ta, name)(**inputs(name, _ONE_BAR_FRAME), **{param: value})
+    return result.to_frame() if isinstance(result, pd.Series) else result
+
+
+def _off_line(at: tuple[float, float, float], values: tuple) -> float:
+    """How far values[2] is from the line through values[0] and values[1], relative to the largest value."""
+    a, b, c = (v.to_numpy(dtype=float, na_value=math.nan) for v in values)
+    known = np.isfinite(a) & np.isfinite(b) & np.isfinite(c)  # emv and eom read +-inf where volume is 0
+    if not known.any():
+        return math.inf
+    a, b, c = a[known], b[known], c[known]
+    predicted = a + (b - a) * (at[2] - at[0]) / (at[1] - at[0])
+    scale = max(abs(a).max(), abs(b).max(), abs(c).max()) or 1.0
+    return float(abs(predicted - c).max() / scale)
+
+
+# Worst deviation from the line measured: 1.7e-15 relative (bbands' bandwidth).
+_LINE_RTOL = 2e-14
+
+
+def _affine_columns(name: str, param: str) -> list[int]:
+    """Positions of the columns that move along a line as the parameter goes 2, 3, 4 (a band's mid +- m * width,
+    a scaled output). By position: the value is in the column names (BBL_5_2.0). The points are above 1, so a
+    bound tightened to ``gt=1`` does not take the parameter out of the sweep."""
+    try:
+        f2, f3, f4 = (_with(name, param, v) for v in (2.0, 3.0, 4.0))
+    except ValueError as error:  # 2, 3 or 4 breaks a rule between parameters (squeeze_pro's wide > normal > narrow)
+        if f"{name}() {param} must be " in str(error):
+            raise
+        return []
+    columns = [(k, f2.iloc[:, k], f3.iloc[:, k], f4.iloc[:, k]) for k in range(f2.shape[1])]
+    # A signal (0/1, -1/0/1) can lie on a line at three points by chance: it needs more than three values.
+    return [
+        k
+        for k, a, b, c in columns
+        if a.nunique() > 3 and a.ne(b).any() and a.isna().equals(c.isna()) and _off_line((2, 3, 4), (a, b, c)) <= _LINE_RTOL
+    ]
+
+
+# Factors that look affine at 1, 2 and 4 but are not, with the reason.
+_NOT_AFFINE = {
+    ("psar", "af0"): "the starting acceleration of a recursion; above the maximum af of 0.2 the SAR lies on a line by chance",
+    ("mcgd", "c"): "the body requires c <= 1, which Bound cannot declare (it has gt, ge and lt only)",
+    ("swak_bp", "delta"): "the body requires delta <= 0.5 (TA-Lib's range), which Bound cannot declare",
+    ("squeeze_pro", "kc_scalar_wide"): "must stay above kc_scalar_normal (1.5), so 1 and 0.5 are rejected by that rule",
+}
+_AFFINE = [(name, param, cols) for name, param in _real_factor_cases() if (name, param) not in _NOT_AFFINE and (cols := _affine_columns(name, param))]
+
+
+def test_the_affine_sweep_found_the_scaled_outputs():
+    found = {(name, param) for name, param, _ in _AFFINE}
+    assert {("bbands", "std"), ("kc", "scalar"), ("psl", "scalar"), ("roc", "scalar"), ("ce", "multiplier")} <= found
+    assert len(found) >= 13
+
+
+@pytest.mark.parametrize(("name", "param", "columns"), _AFFINE, ids=lambda v: v if isinstance(v, str) else "-".join(map(str, v)))
+def test_a_real_factor_below_one_stays_on_its_line(name, param, columns):
+    """A column that is affine in a factor between 2 and 4 is affine at 1 and 0.5 too. Both values are
+    inside ``gt=0``: a bound tightened to ``gt=1``, or a factor applied in a way that is not linear, fails."""
+    f2, f4 = (_with(name, param, v) for v in (2.0, 4.0))
+    for value in (1.0, 0.5):
+        at = _with(name, param, value)
+        for k in columns:
+            assert _off_line((2, 4, value), (f2.iloc[:, k], f4.iloc[:, k], at.iloc[:, k])) <= _LINE_RTOL, f"{name}({param}={value}): {at.columns[k]} is off the line"
 
 
 @pytest.mark.parametrize("name", DECLARING)
