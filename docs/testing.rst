@@ -172,10 +172,12 @@ Edge-Case Tests
   ``lookahead=False`` turns the first three causal, and ``tos_stdevall`` and
   ``vp``, which have no causal mode, raise ``ValueError`` for it.
 - ``test_short_input_contract.py`` — for every registered indicator, input
-  shorter than its window returns an all-NaN result indexed like the input
+  shorter than every window returns an all-NaN result indexed like the input
   and shaped like a normal one (it returned ``None`` before 0.9.0), and logs a
-  warning; an indicator with no window, or a window the input fits, returns
-  values. A required Series passed as ``None`` raises ``ValueError`` naming
+  warning; an indicator with no window, or a column whose window the input
+  fills, returns values. ``test_the_shortest_input_reads_what_the_long_input_reads``
+  in ``test_lookahead.py`` cuts every causal call right after each column's
+  first value and requires the same values as the long input. A required Series passed as ``None`` raises ``ValueError`` naming
   it; no indicator returns ``None``.
 - ``test_leading_nan_contract.py`` — for every registered indicator, a
   leading NaN run (chained input) leaves the result on the real bars
