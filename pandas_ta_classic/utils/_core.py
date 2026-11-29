@@ -232,8 +232,7 @@ def _on_valid_rows(series: Series, smooth: Callable[[Series], Series]) -> Series
     ``apply_fill`` has run, so those rows never see ``fillna``. The result is
     therefore reindexed onto *series*'s index before it is returned.
 
-    Valid rows too few for *smooth*'s window raise :class:`_ShortInput`, as any
-    short input inside an indicator does.
+    Valid rows too few for *smooth*'s window read NaN, as any short input does.
     """
     valid = series.notna().to_numpy()
     start = int(valid.argmax()) if valid.any() else 0
@@ -404,25 +403,12 @@ def skip_leading_nan(*names: str, interior: bool = False) -> Callable:
     return decorator
 
 
-# Name of the outermost nan_on_short_input call, None outside any indicator:
-# inside it, verify_series raises _ShortInput for a short input, and only the
-# outermost call turns that into an all-NaN result, so an inner indicator's short
-# input ends the whole computation. apply_fill and the parameter checks (_pos_int,
+# Name of the outermost nan_on_short_input call, None outside any indicator.
+# apply_fill and the parameter checks (_pos_int,
 # _bool_param, _str_param, ...) name it in their errors, because the user passed the
 # option to that indicator, not to the inner one that applies it.
 _OUTER_INDICATOR: contextvars.ContextVar[str | None] = contextvars.ContextVar("pandas_ta_classic_outer_indicator", default=None)
 _PROBE_ROWS = 1000
-_PROBE_MAX_ROWS = 50_000
-_PROBE_HARD_MAX_ROWS = 2_000_000
-
-
-class _ShortInput(Exception):
-    """An input shorter than the window, inside an indicator call.
-
-    ``verify_series`` raises it there instead of returning None, so no indicator
-    body has to test for None. The outermost :func:`nan_on_short_input` catches it
-    and returns the all-NaN result; it never reaches the caller.
-    """
 
 
 def _bound_series(arguments: dict) -> list[Series]:
@@ -474,6 +460,13 @@ def _probe_inputs(arguments: dict, rows: int) -> dict:
     return {key: synthetic(key, value) for key, value in arguments.items()}
 
 
+def _has_no_value(result: Any) -> bool:
+    """True for a non-empty Series or DataFrame in which every value is missing."""
+    if not isinstance(result, (Series, DataFrame)) or result.size == 0:
+        return False
+    return bool(result.isna().to_numpy().all())
+
+
 def _nan_like(template: Any, index: Any, rows: int) -> Any:
     """All-NaN copy of *template*'s structure (name, columns, category) on *index*."""
     target = index if len(template) == rows else template.index  # non-time-series output (vp bins) keeps its own rows
@@ -488,8 +481,8 @@ def _nan_like(template: Any, index: Any, rows: int) -> Any:
 def _require_shared_index(indicator: str, sig: inspect.Signature, args: tuple, kwargs: dict) -> None:
     """Raise ValueError when two non-empty Series inputs have no index label in common.
 
-    Inputs of different lengths are fine: pandas aligns them on the labels they
-    share (a benchmark with a longer history, a volume series that starts later).
+    Inputs of different lengths are fine: :func:`_aligned_inputs` puts them on
+    close's index (a benchmark with a longer history, a volume series that starts later).
     Inputs with no label in common -- a RangeIndex next to a DatetimeIndex, a
     tz-aware next to a naive index, two date ranges that never overlap -- can
     only produce an all-NaN result on the union of both indexes, twice as long
@@ -512,6 +505,21 @@ def _require_shared_index(indicator: str, sig: inspect.Signature, args: tuple, k
                 f"{indicator}() inputs share no index labels: {names.get(id(first), '?')} has {_describe_index(first.index)}, "
                 f"{names.get(id(other), '?')} has {_describe_index(other.index)}. Align them first, e.g. by taking both from one DataFrame."
             )
+
+
+def _aligned_inputs(sig: inspect.Signature, args: tuple, kwargs: dict) -> tuple[tuple, dict]:
+    """Every Series argument on close's index (or the first Series's), so inputs of different lengths meet
+    on the labels they share. Left to pandas, a body that compares two of them raised ("Can only compare
+    identically-labeled Series objects") and a mask over one of them did not line up with the result."""
+    bound = sig.bind_partial(*args, **kwargs)
+    series = {k: v for k, v in bound.arguments.items() if isinstance(v, Series)}
+    if len(series) < 2:
+        return args, kwargs
+    anchor = series.get("close", next(iter(series.values()))).index
+    if all(v.index is anchor or v.index.equals(anchor) for v in series.values()):
+        return args, kwargs
+    bound.arguments.update({k: v.reindex(anchor) for k, v in series.items()})
+    return bound.args, bound.kwargs
 
 
 def _describe_index(index: Any) -> str:
@@ -616,38 +624,24 @@ def nan_on_short_input(fn: Callable) -> Callable:
                 logger.warning(f"[X] Series has 0 rows; {fn.__name__}() result is all NaN.")
             else:
                 _require_shared_index(fn.__name__, sig, args, kwargs)
-                try:
-                    return fn(*args, **kwargs)
-                except _ShortInput:
-                    pass
+                args, kwargs = _aligned_inputs(sig, args, kwargs)
+                result = fn(*args, **kwargs)
+                if _has_no_value(result):
+                    rows = next(v.size for v in (*args, *kwargs.values()) if isinstance(v, Series))
+                    logger.warning(f"[X] {fn.__name__}() has no value on {rows} rows; the result is all NaN.")
+                return result
+            # An empty input: the computation cannot run on no rows, so the shape of the all-NaN result
+            # (name, columns, category) is learnt from the same call on synthetic data.
             bound = sig.bind(*args, **kwargs)
             series = {k: v for k, v in bound.arguments.items() if isinstance(v, Series)}
-            all_series = _bound_series(bound.arguments)  # verify_series raised for one of them
             # results align to close, like a normal result; otherwise to the first Series
-            first = series.get("close", all_series[0])
-            numbers = [
-                v
-                for v in list(bound.arguments.values()) + list(bound.arguments.get("kwargs", {}).values())
-                if isinstance(v, Real) and not isinstance(v, bool)
-            ]
-            # Long enough for any window the caller asked for. The first try is capped so a large
-            # non-window number (eom's divisor) cannot request millions of rows; only when that is
-            # still too short for the window (sma(length=60000)) is it retried at the full length.
-            needed = max([_PROBE_ROWS] + [int(3 * abs(v)) + 10 for v in numbers if math.isfinite(v)])
-            original = dict(bound.arguments)
-            for rows in dict.fromkeys((min(_PROBE_MAX_ROWS, needed), min(needed, _PROBE_HARD_MAX_ROWS))):
-                bound.arguments.update(_probe_inputs(original, rows))
-                with warnings.catch_warnings():  # the caller's call already warned; the probe must not repeat it
-                    warnings.simplefilter("ignore")
-                    try:
-                        template = fn(*bound.args, **bound.kwargs)
-                    except _ShortInput:
-                        continue
-                return _nan_like(template, first.index, rows)
-            raise ValueError(
-                f"{fn.__name__}() input is shorter than its window, and a window of more than "
-                f"{_PROBE_HARD_MAX_ROWS // 3} rows is too long to build the all-NaN result for"
-            )
+            first = series.get("close", _bound_series(bound.arguments)[0])
+            rows = _PROBE_ROWS
+            bound.arguments.update(_probe_inputs(dict(bound.arguments), rows))
+            with warnings.catch_warnings():  # the caller's call already warned; the probe must not repeat it
+                warnings.simplefilter("ignore")
+                template = fn(*bound.args, **bound.kwargs)
+            return _nan_like(template, first.index, rows)
         finally:
             _OUTER_INDICATOR.reset(token)
 
@@ -883,9 +877,9 @@ def verify_series(series: Series, min_length: float | None = None) -> Series | N
     finite number >= 0 is applied, a float or a numpy number as well as an int.
     Anything else (NaN, inf, a negative number, a bool, a string) raises
     ValueError.
-    Inside an indicator wrapped in :func:`nan_on_short_input`, a short Series
-    raises :class:`_ShortInput` instead, which the outermost call turns into
-    an all-NaN result.
+    Inside an indicator wrapped in :func:`nan_on_short_input` the length is
+    not compared: a short input reaches the computation, which reads NaN
+    wherever a window is not full, as the same bars of a longer input do.
 
     Anything else -- a list, a numpy array, a DataFrame -- is a caller error
     and raises TypeError, so the mistake surfaces where it was made rather than
@@ -905,10 +899,8 @@ def verify_series(series: Series, min_length: float | None = None) -> Series | N
     if has_length:
         _number(min_length, None, "min_length", ge=0)
     if series is not None and isinstance(series, Series):
-        if has_length and series.size < min_length:
-            logger.warning(f"[X] Series has {series.size} rows but indicator requires" f" at least {min_length}; the result is all NaN.")
-            if _OUTER_INDICATOR.get() is not None:
-                raise _ShortInput
+        if has_length and series.size < min_length and _OUTER_INDICATOR.get() is None:
+            logger.warning(f"[X] Series has {series.size} rows but at least {min_length} are required.")
             return None
         # kind "b": bool[pyarrow] is not numeric to pandas, while the nullable boolean is
         if isinstance(series.dtype, ExtensionDtype) and (is_numeric_dtype(series.dtype) or series.dtype.kind == "b"):
@@ -927,6 +919,17 @@ def verify_series(series: Series, min_length: float | None = None) -> Series | N
             "Pass a Series, e.g. df['close'] rather than df['close'].values."
         )
     return None
+
+
+def _sliding_windows(values: np.ndarray, length: int) -> np.ndarray:
+    """``sliding_window_view(values, length)``, or no window, shape ``(0, length)``, for fewer values than *length*.
+
+    A short input has no full window: a statistic over the windows then writes
+    nothing, and every bar reads NaN, as the warm-up bars of a longer input do.
+    """
+    if values.shape[0] < length:
+        return np.empty((0, length), dtype=values.dtype)
+    return np.lib.stride_tricks.sliding_window_view(values, length)
 
 
 def _sliding_weighted_ma(close: Series, length: int, weights: Any) -> Series:
@@ -970,7 +973,7 @@ def _sliding_argextreme(series: Series, length: int, argfunc: Any, reverse: bool
     arr = series.to_numpy(dtype=float)
     m = arr.shape[0]
     result = np.full(m, np.nan)
-    windows = np.lib.stride_tricks.sliding_window_view(arr, length)
+    windows = _sliding_windows(arr, length)
     if reverse:
         windows = windows[:, ::-1]
     # argmax/argmin take a NaN for the extreme, so a window holding a missing

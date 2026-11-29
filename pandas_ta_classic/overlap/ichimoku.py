@@ -1,6 +1,7 @@
 # Ichimoku Kinko Hyo (ICHIMOKU)
 from typing import Annotated, Any
 
+import numpy as np
 from pandas import DataFrame, RangeIndex, Series, Timedelta, concat, date_range
 
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
@@ -41,8 +42,8 @@ def ichimoku(
     span_b = midprice(high=high, low=low, length=senkou)
 
     # Copy Span A and B values before their shift
-    _span_a = span_a[-kijun:].copy()
-    _span_b = span_b[-kijun:].copy()
+    # the span rows are the last kijun unshifted values; bars before the input's start read NaN
+    _span_a, _span_b = (Series(np.concatenate([np.full(max(kijun - s.size, 0), np.nan), s.to_numpy(dtype=float)[-kijun:]])) for s in (span_a, span_b))
 
     span_a = span_a.shift(kijun)
     span_b = span_b.shift(kijun)

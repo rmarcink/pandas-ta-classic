@@ -52,18 +52,19 @@ def tos_stdevall(
     ddof = _pos_int(ddof, 1, "ddof", gt=None, ge=0, lt=length)
     _props += _name_tokens(("ddof", ddof, 1))
 
-    # A linear fit needs at least two points.
-    close = verify_series(close, max(length, 2))
+    close = verify_series(close)
+    # The fit runs over `length` bars, and a line needs two: with fewer, as a rolling window that is not full, none is drawn.
+    drawn = close.size >= max(length, 2)
 
     # Calculate Result
     X = src_index = close.index
     if isinstance(close.index, DatetimeIndex):
-        X = np.arange(length)
+        X = np.arange(close.size)
         close = np.array(close)
 
-    m, b = np.polyfit(X, close, 1)
+    m, b = np.polyfit(X, close, 1) if drawn else (np.nan, np.nan)
     lr = Series(m * X + b, index=src_index)
-    stdev = np.std(close, ddof=ddof)
+    stdev = np.std(close, ddof=ddof) if drawn else np.nan
 
     # Name and Categorize it
     df = DataFrame({f"{_props}_LR": lr}, index=src_index)

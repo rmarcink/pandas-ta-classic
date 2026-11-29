@@ -64,8 +64,9 @@ def vidya(
     # bar length - 1 for any drift, the recursion carried a NaN CMO to the end.
     seed = length + drift - 2
     vidya_arr = np.full(m, np.nan)
-    vidya_arr[seed] = close.iloc[seed - length + 1 : seed + 1].mean()
-    vidya_arr = _vidya_loop(close.to_numpy(dtype=float), abs_cmo.to_numpy(dtype=float), vidya_arr, seed + 1, alpha)
+    if seed < m:  # otherwise every bar is warm-up
+        vidya_arr[seed] = close.iloc[seed - length + 1 : seed + 1].mean()
+        vidya_arr = _vidya_loop(close.to_numpy(dtype=float), abs_cmo.to_numpy(dtype=float), vidya_arr, seed + 1, alpha)
     vidya = Series(vidya_arr, index=close.index)
 
     # Offset

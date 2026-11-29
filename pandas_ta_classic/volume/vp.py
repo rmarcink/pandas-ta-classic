@@ -27,8 +27,8 @@ def vp(
             "Drop lookahead=False."
         )
 
-    close = verify_series(close, width)
-    volume = verify_series(volume, width)
+    close = verify_series(close)
+    volume = verify_series(volume)
     sort_close = kwargs.pop("sort_close")
 
     # Setup

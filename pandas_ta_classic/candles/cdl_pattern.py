@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.utils import get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _ShortInput, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input
 
 from . import cdl_doji, cdl_inside
 
@@ -103,10 +103,7 @@ def _run_one_cdl_pattern(n, open_, high, low, close, pta_patterns, scalar, offse
     """Compute and store one candle pattern by name; skip it when the input is too short for it."""
     col_name = f"CDL_{n.upper()}"
     if n in pta_patterns:
-        try:
-            pattern_result = pta_patterns[n](open_, high, low, close, offset=offset, scalar=scalar, **kwargs)
-        except _ShortInput:
-            return
+        pattern_result = pta_patterns[n](open_, high, low, close, offset=offset, scalar=scalar, **kwargs)
         result[pattern_result.name] = pattern_result
     else:  # every name in ALL_PATTERNS has a module (test_every_listed_pattern_has_an_implementation)
         # a native pattern needs no minimum length: on too few bars it reads 0
@@ -164,9 +161,6 @@ def cdl_pattern(
             result,
             **kwargs,
         )
-
-    if not result:  # every pattern needs more bars than there are
-        raise _ShortInput
 
     # Prepare DataFrame to return
     df = DataFrame(result)

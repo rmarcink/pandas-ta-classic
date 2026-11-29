@@ -5,7 +5,7 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, _sliding_windows, nan_on_short_input, skip_leading_nan
 
 
 @nan_on_short_input
@@ -29,7 +29,7 @@ def entropy(
     values = close.values.astype(np.float64)
     n = len(values)
     result_arr = np.full(n, np.nan, dtype=np.float64)
-    windows = np.lib.stride_tricks.sliding_window_view(values, length)  # (n-length+1, length)
+    windows = _sliding_windows(values, length)  # (n-length+1, length)
     window_sums = windows.sum(axis=1)  # (n-length+1,)
     # A NaN sum (a missing bar in the window) compared != 0 as True, and
     # np.nansum then turned the all-NaN probabilities into 0.0 entropy.
