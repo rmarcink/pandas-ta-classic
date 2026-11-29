@@ -6,17 +6,14 @@ from pandas import DataFrame, Series
 from pandas_ta_classic.overlap.hlc3 import hlc3
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     signed_series,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, OneOf, _on_valid_rows, _windows_in_order, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, OneOf, _on_valid_rows, _windows_in_order, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @skip_leading_nan("high", "low", "close", "volume")
+@pure
 def kvo(
     high: Series,
     low: Series,
@@ -26,7 +23,6 @@ def kvo(
     slow: Annotated[int, Bound(gt=0)] = 55,
     signal: Annotated[int, Bound(gt=0)] = 13,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Klinger Volume Oscillator (KVO)"""
@@ -34,11 +30,6 @@ def kvo(
     _windows_in_order("kvo", fast=fast, slow=slow)
     _ma_windows(mamode, fast=fast, signal=signal)
     _length = max(fast, slow, signal)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    volume = verify_series(volume, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     signed_volume = volume * signed_series(hlc3(high, low, close))
@@ -47,22 +38,14 @@ def kvo(
     kvo = _kvo_fast - _kvo_slow
     kvo_signal = _on_valid_rows(kvo, lambda s: ma(mamode, s, length=signal))
 
-    # Offset
-    kvo, kvo_signal = apply_offset([kvo, kvo_signal], offset)
-
-    kvo, kvo_signal = apply_fill([kvo, kvo_signal], **kwargs)
-
-    # Name and Categorize it
     _props = f"_{fast}_{slow}_{signal}"
     kvo.name = f"KVO{_props}"
     kvo_signal.name = f"KVOs{_props}"
-    kvo.category = kvo_signal.category = "volume"
 
     # Prepare DataFrame to return
     data = {kvo.name: kvo, kvo_signal.name: kvo_signal}
     df = DataFrame(data)
     df.name = f"KVO{_props}"
-    df.category = kvo.category
 
     return df
 

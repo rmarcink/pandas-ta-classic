@@ -4,23 +4,20 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _pos_int, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def sma(
     close: Series,
     length: Annotated[int, Bound(gt=0)] = 10,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Simple Moving Average (SMA)"""
     # Validate Arguments
     min_periods = _pos_int(kwargs.get("min_periods"), length, "min_periods", gt=None, ge=0, lt=length + 1)
-    close = verify_series(close, max(length, min_periods))
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib and min_periods == length:
@@ -30,14 +27,7 @@ def sma(
     else:
         sma = close.rolling(length, min_periods=min_periods).mean()
 
-    # Offset
-    sma = apply_offset(sma, offset)
-
-    sma = apply_fill(sma, **kwargs)
-
-    # Name & Category
     sma.name = f"SMA_{length}"
-    sma.category = "overlap"
 
     return sma
 

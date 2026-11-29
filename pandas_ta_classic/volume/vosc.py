@@ -4,23 +4,20 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _windows_in_order, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def vosc(
     volume: Series,
     fast: Annotated[int, Bound(gt=0)] = 14,
     slow: Annotated[int, Bound(gt=0)] = 28,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Volume Oscillator (VOSC)"""
     # Validate Arguments
     _windows_in_order("vosc", fast=fast, slow=slow)
-    volume = verify_series(volume, slow)
-    offset = get_offset(offset)
 
     # Calculate Result
     fast_sma = sma(volume, length=fast)
@@ -28,14 +25,7 @@ def vosc(
 
     vosc_ = 100 * (fast_sma - slow_sma) / slow_sma
 
-    # Offset
-    vosc_ = apply_offset(vosc_, offset)
-
-    vosc_ = apply_fill(vosc_, **kwargs)
-
-    # Name and Categorize it
     vosc_.name = f"VOSC_{fast}_{slow}"
-    vosc_.category = "volume"
 
     return vosc_
 

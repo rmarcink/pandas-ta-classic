@@ -5,8 +5,7 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, Flag, _windows_in_order, nan_on_short_input, pure, skip_leading_nan
 from pandas_ta_classic.utils._njit import njit
 
 from .ad import ad
@@ -28,6 +27,7 @@ def _adosc_loop(ad_arr, fastk, slowk, slow):
 
 @nan_on_short_input
 @skip_leading_nan("high", "low", "close", "volume", interior=True)
+@pure
 def adosc(
     high: Series,
     low: Series,
@@ -37,18 +37,12 @@ def adosc(
     fast: Annotated[int, Bound(gt=0)] = 3,
     slow: Annotated[int, Bound(gt=0)] = 10,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Accumulation/Distribution Oscillator"""
     # Validate Arguments
     _windows_in_order("adosc", fast=fast, slow=slow)
     _length = max(fast, slow)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    volume = verify_series(volume, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib and open_ is None:
@@ -66,14 +60,7 @@ def adosc(
 
         adosc = Series(result, index=close.index)
 
-    # Offset
-    adosc = apply_offset(adosc, offset)
-
-    adosc = apply_fill(adosc, **kwargs)
-
-    # Name and Categorize it
     adosc.name = f"ADOSC_{fast}_{slow}"
-    adosc.category = "volume"
 
     return adosc
 

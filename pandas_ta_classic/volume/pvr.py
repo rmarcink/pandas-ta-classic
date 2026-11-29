@@ -4,18 +4,14 @@ from typing import Any
 import numpy as np
 from pandas import Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import nan_on_short_input
+from pandas_ta_classic.utils._core import nan_on_short_input, pure
 
 
 @nan_on_short_input
-def pvr(close: Series, volume: Series, offset: int | None = None, **kwargs: Any) -> Series:
+@pure
+def pvr(close: Series, volume: Series, **kwargs: Any) -> Series:
     """Indicator: Price Volume Rank"""
     # Validate arguments
-    close = verify_series(close)
-    volume = verify_series(volume)
-
-    offset = get_offset(offset)
 
     # Calculate Result
     # No fillna(0): a missing difference (bar 0, a missing close or volume) made
@@ -28,14 +24,7 @@ def pvr(close: Series, volume: Series, offset: int | None = None, **kwargs: Any)
     pvr_.loc[(close_diff < 0) & (volume_diff >= 0)] = 3
     pvr_.loc[(close_diff < 0) & (volume_diff < 0)] = 4
 
-    # Offset
-    pvr_ = apply_offset(pvr_, offset)
-
-    pvr_ = apply_fill(pvr_, **kwargs)
-
-    # Name and Categorize it
     pvr_.name = "PVR"
-    pvr_.category = "volume"
 
     return pvr_
 

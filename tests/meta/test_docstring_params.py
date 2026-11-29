@@ -64,9 +64,10 @@ def _resolve(func: ast.expr, namespace: dict) -> list:
 
 @functools.cache
 def _accepted(fn) -> frozenset:
+    # the public signature: a pure body leaves offset to its wrapper
+    names = set(inspect.signature(fn).parameters) - {"kwargs"}
     fn = inspect.unwrap(fn)
     source = textwrap.dedent(inspect.getsource(fn))
-    names = set(inspect.signature(fn).parameters) - {"kwargs"}
     names |= {a or b for a, b in _KWARG_READ.findall(source)}
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Call) and _forwards_kwargs(node):

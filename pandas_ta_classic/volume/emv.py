@@ -4,22 +4,18 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Options, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Options, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def emv(
     high: Series,
     low: Series,
     volume: Series,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(divisor=Bound(gt=0, default=10000))],
 ) -> Series:
     """Indicator: Ease of Movement (EMV)
@@ -29,11 +25,7 @@ def emv(
 
     tulipy name: EMV.  See also ta.eom which applies SMA smoothing.
     """
-    high = verify_series(high)
-    low = verify_series(low)
-    volume = verify_series(volume)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # divisor=10000 matches tulipy's EMV scaling convention
     divisor = kwargs.pop("divisor")
@@ -48,12 +40,7 @@ def emv(
     box_ratio = (volume / divisor) / hl_range.where(hl_range != 0)
     result = (distance / box_ratio).mask(hl_range == 0, 0.0)
 
-    # Offset
-    result = apply_offset(result, offset)
-    result = apply_fill(result, **kwargs)
-
     result.name = "EMV"
-    result.category = "volume"
     return result
 
 

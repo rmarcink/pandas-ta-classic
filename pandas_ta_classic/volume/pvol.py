@@ -4,28 +4,21 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     signed_series,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Flag, Options, _positive_inputs, nan_on_short_input
+from pandas_ta_classic.utils._core import Flag, Options, _positive_inputs, nan_on_short_input, pure
 
 
 @nan_on_short_input
 @_positive_inputs("close")
+@pure
 def pvol(
     close: Series,
     volume: Series,
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(signed=Flag(False))],
 ) -> Series:
     """Indicator: Price-Volume (PVOL)"""
     # Validate arguments
-    close = verify_series(close)
-    volume = verify_series(volume)
-    offset = get_offset(offset)
     signed = kwargs.pop("signed")
 
     # Calculate Result
@@ -33,14 +26,7 @@ def pvol(
     if signed:
         pvol *= signed_series(close)
 
-    # Offset
-    pvol = apply_offset(pvol, offset)
-
-    pvol = apply_fill(pvol, **kwargs)
-
-    # Name and Categorize it
     pvol.name = "PVOL"
-    pvol.category = "volume"
 
     return pvol
 

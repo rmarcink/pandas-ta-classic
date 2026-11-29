@@ -4,16 +4,11 @@ from typing import Annotated, Any
 from pandas import Series
 
 from pandas_ta_classic import Imports
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def ad(
     high: Series,
     low: Series,
@@ -21,16 +16,10 @@ def ad(
     volume: Series,
     open_: Series | None = None,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Accumulation/Distribution (AD)"""
     # Validate Arguments
-    high = verify_series(high)
-    low = verify_series(low)
-    close = verify_series(close)
-    volume = verify_series(volume)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib and open_ is None:
@@ -39,7 +28,6 @@ def ad(
         ad = AD(high, low, close, volume)
     else:
         if open_ is not None:
-            open_ = verify_series(open_)
             ad = close - open_  # AD with Open
         else:
             ad = 2 * close - (high + low)  # AD with High, Low, Close
@@ -54,14 +42,7 @@ def ad(
         ad = (ad * (volume / high_low_range.where(high_low_range != 0))).mask(high_low_range == 0, 0.0)
         ad = ad.cumsum()
 
-    # Offset
-    ad = apply_offset(ad, offset)
-
-    ad = apply_fill(ad, **kwargs)
-
-    # Name and Categorize it
     ad.name = "AD" if open_ is None else "ADo"
-    ad.category = "volume"
 
     return ad
 

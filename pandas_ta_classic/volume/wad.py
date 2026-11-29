@@ -4,25 +4,20 @@ from typing import Any
 import numpy as np
 from pandas import Series
 
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @skip_leading_nan("high", "low", "close")
+@pure
 def wad(
     high: Series,
     low: Series,
     close: Series,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Williams Accumulation/Distribution (WAD)"""
     # Validate Arguments
-    high = verify_series(high)
-    low = verify_series(low)
-    close = verify_series(close)
-    offset = get_offset(offset)
 
     # Calculate Result
     prev_close = close.shift(1)
@@ -49,14 +44,7 @@ def wad(
     # A bar whose input is missing has no value; the state carries across it.
     wad_ = wad_.mask((high.isna() | low.isna() | close.isna()).to_numpy())
 
-    # Offset
-    wad_ = apply_offset(wad_, offset)
-
-    wad_ = apply_fill(wad_, **kwargs)
-
-    # Name and Categorize it
     wad_.name = "WAD"
-    wad_.category = "volume"
 
     return wad_
 

@@ -5,31 +5,24 @@ from pandas import Series
 
 from pandas_ta_classic.momentum.roc import roc
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     signed_series,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @_positive_inputs("close")
 @skip_leading_nan("close", "volume")
+@pure
 def pvi(
     close: Series,
     volume: Series,
     length: Annotated[int, Bound(gt=0)] = 1,
     initial: Annotated[int, Bound(gt=0)] = 1000,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Positive Volume Index (PVI)"""
     # Validate arguments
-    close = verify_series(close, length)
-    volume = verify_series(volume, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     signed_volume = signed_series(volume, 1)
@@ -47,14 +40,7 @@ def pvi(
     # A bar whose input is missing has no value; the state carries across it.
     pvi = pvi.mask((close.isna() | volume.isna()).to_numpy())
 
-    # Offset
-    pvi = apply_offset(pvi, offset)
-
-    pvi = apply_fill(pvi, **kwargs)
-
-    # Name and Categorize it
     pvi.name = f"PVI_{length}" + _name_tokens(("initial", initial, 1000))
-    pvi.category = "volume"
 
     return pvi
 

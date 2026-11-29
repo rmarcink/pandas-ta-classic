@@ -5,31 +5,24 @@ from pandas import Series
 
 from pandas_ta_classic.momentum.roc import roc
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     signed_series,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, _name_tokens, _positive_inputs, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @_positive_inputs("close")
 @skip_leading_nan("close", "volume")
+@pure
 def nvi(
     close: Series,
     volume: Series,
     length: Annotated[int, Bound(gt=0)] = 1,
     initial: Annotated[int, Bound(gt=0)] = 1000,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Negative Volume Index (NVI)"""
     # Validate arguments
-    close = verify_series(close, length)
-    volume = verify_series(volume, length)
-    offset = get_offset(offset)
 
     # Calculate Result
     roc_ = roc(close=close, length=length)
@@ -49,14 +42,7 @@ def nvi(
     # A bar whose input is missing has no value; the state carries across it.
     nvi = nvi.mask((close.isna() | volume.isna()).to_numpy())
 
-    # Offset
-    nvi = apply_offset(nvi, offset)
-
-    nvi = apply_fill(nvi, **kwargs)
-
-    # Name and Categorize it
     nvi.name = f"NVI_{length}" + _name_tokens(("initial", initial, 1000))
-    nvi.category = "volume"
 
     return nvi
 

@@ -6,7 +6,6 @@ from pandas import DataFrame, Series
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.trend.long_run import long_run
 from pandas_ta_classic.trend.short_run import short_run
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
 from pandas_ta_classic.utils._core import (
     Bound,
     OneOf,
@@ -14,6 +13,7 @@ from pandas_ta_classic.utils._core import (
     _name_tokens,
     _windows_in_order,
     nan_on_short_input,
+    pure,
     skip_leading_nan,
 )
 
@@ -22,6 +22,7 @@ from .obv import obv
 
 @nan_on_short_input
 @skip_leading_nan("close", "volume")
+@pure
 def aobv(
     close: Series,
     volume: Series,
@@ -30,19 +31,12 @@ def aobv(
     max_lookback: Annotated[int, Bound(gt=0)] = 2,
     min_lookback: Annotated[int, Bound(gt=0)] = 2,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
-    offset: int | None = None,
     **kwargs: Annotated[Any, Options(run_length=Bound(gt=0, default=2, integer=True))],
 ) -> DataFrame:
     """Indicator: Archer On Balance Volume (AOBV)"""
     # Validate arguments
     _windows_in_order("aobv", fast=fast, slow=slow)
     _ma_windows(mamode, fast=fast)
-    _length = max(fast, slow, max_lookback, min_lookback)
-    close = verify_series(close, _length)
-    volume = verify_series(volume, _length)
-    offset = get_offset(offset)
-    # The fill applies to the result only: forwarded, it filled the inner warm-up and changed real values
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
     run_length = kwargs.pop("run_length")
 
     # Calculate Result
@@ -54,16 +48,8 @@ def aobv(
     obv_long = long_run(maf, mas, length=run_length)
     obv_short = short_run(maf, mas, length=run_length)
 
-    # The bounds are rolled off OBV before the offset and the fill: derived after
-    # them, their own warmup row would never see `fillna`.
     obv_min = obv_.rolling(min_lookback).min()
     obv_max = obv_.rolling(max_lookback).max()
-
-    # Offset
-    obv_, obv_min, obv_max, maf, mas, obv_long, obv_short = apply_offset([obv_, obv_min, obv_max, maf, mas, obv_long, obv_short], offset)
-
-    # Handle fills
-    obv_, obv_min, obv_max, maf, mas, obv_long, obv_short = apply_fill([obv_, obv_min, obv_max, maf, mas, obv_long, obv_short], **fill_kwargs)
 
     # Prepare DataFrame to return
     _mode = mamode.lower()[0] if len(mamode) else ""
@@ -79,9 +65,7 @@ def aobv(
     }
     aobvdf = DataFrame(data)
 
-    # Name and Categorize it
     aobvdf.name = f"AOBV{_mode}_{fast}_{slow}_{min_lookback}_{max_lookback}_{run_length}"
-    aobvdf.category = "volume"
 
     return aobvdf
 

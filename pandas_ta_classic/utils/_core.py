@@ -650,6 +650,55 @@ def nan_on_short_input(fn: Callable) -> Callable:
     return wrapper
 
 
+def pure(fn: Callable | None = None, *, offset: bool = True) -> Callable:
+    """Experimental: run an indicator body that only computes.
+
+    The body takes no ``offset`` and reads no ``fillna``/``fill_method``; its
+    Series arrive checked and as float64, and it returns its named result. This
+    wrapper does the rest, in a fixed order: entry (Series check and dtype,
+    offset resolved), the body, exit (offset, fill, ``category`` from the
+    module's folder). The public signature gets ``offset`` back, before
+    ``**kwargs``, so callers, ``df.ta`` and the keyword table see no change.
+
+    Place it directly above the body, below ``nan_on_short_input`` and
+    ``skip_leading_nan``: the fill runs before the leading NaN rows are padded
+    back, as the body's own ``apply_fill`` did.
+    """
+    if fn is None:  # @pure(offset=False): an indicator that never took an offset (vp)
+        return functools.partial(pure, offset=offset)
+    body = inspect.signature(fn)
+    if "offset" in body.parameters:
+        raise TypeError(f"{fn.__name__}(): a pure body takes no offset")
+    params = list(body.parameters.values())
+    if offset:
+        at = next((i for i, p in enumerate(params) if p.kind is inspect.Parameter.VAR_KEYWORD), len(params))
+        shift_param = inspect.Parameter("offset", inspect.Parameter.POSITIONAL_OR_KEYWORD, default=None, annotation=int | None)
+        params = [*params[:at], shift_param, *params[at:]]
+    public = body.replace(parameters=params)
+    positional = [p.name for p in public.parameters.values() if p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD]
+    series = [p.name for p in params if p.annotation is Series or p.annotation == (Series | None)]
+    category = fn.__module__.split(".")[1]
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        if len(args) > len(positional):
+            raise TypeError(f"{fn.__name__}() takes {len(positional)} positional arguments but {len(args)} were given")
+        kwargs = {**dict(zip(positional, args)), **kwargs}
+        shift = get_offset(kwargs.pop("offset", None)) if offset else 0
+        fill = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
+        for name in series:
+            if name in kwargs:
+                kwargs[name] = verify_series(kwargs[name])
+        result = fn(**kwargs)
+        name = result.name  # a DataFrame's name is a custom attribute, which shift() drops
+        result = apply_fill(apply_offset(result, shift), **fill)
+        result.name, result.category = name, category
+        return result
+
+    wrapper.__signature__ = public  # type: ignore[attr-defined]
+    return wrapper
+
+
 def _windows_in_order(indicator: str, **windows: int) -> None:
     """Raise ValueError unless the *windows* (``fast=12, slow=26``) are in order, each at most the next.
 

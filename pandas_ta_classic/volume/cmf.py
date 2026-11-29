@@ -3,16 +3,11 @@ from typing import Annotated, Any
 
 from pandas import Series
 
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import Bound, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _pos_int, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def cmf(
     high: Series,
     low: Series,
@@ -20,22 +15,15 @@ def cmf(
     volume: Series,
     open_: Series | None = None,
     length: Annotated[int, Bound(gt=0)] = 20,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Chaikin Money Flow (CMF)"""
     # Validate Arguments
     min_periods = _pos_int(kwargs.get("min_periods"), length, "min_periods", gt=None, ge=0, lt=length + 1)
     _length = max(length, min_periods)
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    volume = verify_series(volume, _length)
-    offset = get_offset(offset)
 
     # Calculate Result
     if open_ is not None:
-        open_ = verify_series(open_)
         ad = close - open_  # AD with Open
     else:
         ad = 2 * close - (high + low)  # AD with High, Low, Close
@@ -47,14 +35,7 @@ def cmf(
     cmf = ad.rolling(length, min_periods=min_periods).sum()
     cmf /= volume.rolling(length, min_periods=min_periods).sum()
 
-    # Offset
-    cmf = apply_offset(cmf, offset)
-
-    cmf = apply_fill(cmf, **kwargs)
-
-    # Name and Categorize it
     cmf.name = f"CMF_{length}"
-    cmf.category = "volume"
 
     return cmf
 

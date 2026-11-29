@@ -6,13 +6,9 @@ from pandas import DataFrame, Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import _ma_windows, ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, OneOf, nan_on_short_input, pure
 from pandas_ta_classic.utils._math import _zero_small
 from pandas_ta_classic.utils._wilder import wilder_di
 from pandas_ta_classic.volatility.atr import atr
@@ -20,6 +16,7 @@ from pandas_ta_classic.volatility.true_range import true_range
 
 
 @nan_on_short_input
+@pure
 def adx(
     high: Series,
     low: Series,
@@ -30,18 +27,13 @@ def adx(
     mamode: Annotated[str, OneOf(tuple(ma()))] = "rma",
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: ADX"""
     # Validate Arguments
     assert lensig is not None  # resolved to length by default_from; narrows the type for mypy
     _ma_windows(mamode, length=length, lensig=lensig)
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default drift, mamode, scalar; run natively instead of ignoring it
@@ -84,23 +76,11 @@ def adx(
         dx = (scalar * (dmp - dmn).abs() / denominator).mask(denominator == 0, 0.0)
         adx_arr = ma(mamode, dx, length=lensig)
 
-    # Offset
-    dmp, dmn, adx_arr = apply_offset([dmp, dmn, adx_arr], offset)
-
-    adx_arr, dmp, dmn = apply_fill([adx_arr, dmp, dmn], **kwargs)
-
-    # Name and Categorize it
     adx_arr.name = f"ADX_{lensig}"
     dmp.name = f"DMP_{length}"
     dmn.name = f"DMN_{length}"
-
-    adx_arr.category = dmp.category = dmn.category = "trend"
-
-    # Prepare DataFrame to return
-    data = {adx_arr.name: adx_arr, dmp.name: dmp, dmn.name: dmn}
-    adxdf = DataFrame(data)
+    adxdf = DataFrame({adx_arr.name: adx_arr, dmp.name: dmp, dmn.name: dmn})
     adxdf.name = f"ADX_{lensig}"
-    adxdf.category = "trend"
 
     return adxdf
 

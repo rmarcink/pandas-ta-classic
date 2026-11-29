@@ -6,16 +6,13 @@ from pandas import Series
 from pandas_ta_classic.overlap.hl2 import hl2
 from pandas_ta_classic.overlap.sma import sma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def eom(
     high: Series,
     low: Series,
@@ -24,17 +21,11 @@ def eom(
     length: Annotated[int, Bound(gt=0)] = 14,
     divisor: Annotated[float, Bound(gt=0)] = 100000000,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Ease of Movement (EOM)"""
     # Validate arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    volume = verify_series(volume, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # The range is a numerator factor, as in emv(): a bar that traded at one
@@ -48,14 +39,7 @@ def eom(
     eom = (distance / box_ratio).mask(high_low_range == 0, 0.0)
     eom = sma(eom, length=length)
 
-    # Offset
-    eom = apply_offset(eom, offset)
-
-    eom = apply_fill(eom, **kwargs)
-
-    # Name and Categorize it
     eom.name = f"EOM_{length}_{divisor}"
-    eom.category = "volume"
 
     return eom
 

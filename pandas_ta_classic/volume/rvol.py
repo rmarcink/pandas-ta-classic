@@ -5,22 +5,19 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.sma import sma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def rvol(
     volume: Series,
     length: Annotated[int, Bound(gt=0)] = 20,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Relative Volume (RVOL)"""
     # Validate Arguments
-    volume = verify_series(volume, length + 1)
-    offset = get_offset(offset)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -33,14 +30,7 @@ def rvol(
         # volume after a window without any is inf.
         rvol = volume / average
 
-    # Offset
-    rvol = apply_offset(rvol, offset)
-
-    rvol = apply_fill(rvol, **kwargs)
-
-    # Name and Categorize it
     rvol.name = f"RVOL_{length}"
-    rvol.category = "volume"
 
     return rvol
 

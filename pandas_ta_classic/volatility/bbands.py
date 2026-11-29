@@ -7,12 +7,8 @@ from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.ma import ma
 from pandas_ta_classic.statistics.stdev import stdev
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     degenerate_zero,
-    get_offset,
     tal_ma,
-    verify_series,
 )
 from pandas_ta_classic.utils._core import (
     _TAL_MA_TYPES,
@@ -23,6 +19,7 @@ from pandas_ta_classic.utils._core import (
     _nan_where_not_positive,
     _pos_int,
     nan_on_short_input,
+    pure,
 )
 from pandas_ta_classic.utils._keywords import _MA_OPTIONS
 
@@ -51,6 +48,7 @@ def _bbands_native(close, length, std, ddof, mamode, kwargs):
 
 
 @nan_on_short_input
+@pure
 def bbands(
     close: Series,
     length: Annotated[int, Bound(gt=1)] = 5,
@@ -58,18 +56,11 @@ def bbands(
     ddof: int | None = None,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'sma',
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> DataFrame:
     """Indicator: Bollinger Bands (BBANDS)"""
     # Validate arguments
     ddof = _pos_int(ddof, 0, "ddof", gt=None, ge=0, lt=length)
-    close = verify_series(close, length)
-    offset = get_offset(offset)
-
-    # The fill is for bbands' own output; the inner moving average must not fill
-    # its warm-up, or a dema/hma/t3/tema/zlma mid turns that warm-up into band values.
-    fill_kwargs = {key: kwargs.pop(key) for key in ("fillna", "fill_method") if key in kwargs}
 
     # Calculate Result
     # TA-Lib cannot express a non-default ddof, nor an option the chosen moving
@@ -106,21 +97,13 @@ def bbands(
     (bandwidth,) = _nan_where_not_positive("bbands", mid, bandwidth)
     percent = ((close - lower) / ulr.where(ulr != 0)).mask(ulr == 0, 0.0)
 
-    # Offset
-    lower, mid, upper, bandwidth, percent = apply_offset([lower, mid, upper, bandwidth, percent], offset)
-
-    lower, mid, upper, bandwidth, percent = apply_fill([lower, mid, upper, bandwidth, percent], **fill_kwargs)
-
-    # Name and Categorize it
+    # Name it
     _props = f"_{length}_{std}" + _name_tokens(("ddof", ddof, 0))
     lower.name = f"BBL{_props}"
     mid.name = f"BBM{_props}"
     upper.name = f"BBU{_props}"
     bandwidth.name = f"BBB{_props}"
     percent.name = f"BBP{_props}"
-    upper.category = lower.category = "volatility"
-    mid.category = bandwidth.category = upper.category
-
     # Prepare DataFrame to return
     data = {
         lower.name: lower,
@@ -131,7 +114,6 @@ def bbands(
     }
     bbandsdf = DataFrame(data)
     bbandsdf.name = f"BBANDS{_props}"
-    bbandsdf.category = mid.category
 
     return bbandsdf
 

@@ -5,30 +5,21 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
     signed_series,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Flag, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Flag, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @skip_leading_nan("close", "volume")
+@pure
 def obv(
     close: Series,
     volume: Series,
     talib: Annotated[bool, Flag()] = False,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: On Balance Volume (OBV)"""
-    # Validate arguments
-    close = verify_series(close)
-    volume = verify_series(volume)
-    offset = get_offset(offset)
-
     # Calculate Result
     if Imports["talib"] and talib:
         from talib import OBV
@@ -38,14 +29,7 @@ def obv(
         signed_volume = signed_series(close, initial=1) * volume
         obv = signed_volume.cumsum()
 
-    # Offset
-    obv = apply_offset(obv, offset)
-
-    obv = apply_fill(obv, **kwargs)
-
-    # Name and Categorize it
     obv.name = "OBV"
-    obv.category = "volume"
 
     return obv
 

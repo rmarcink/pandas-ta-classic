@@ -6,7 +6,6 @@ from pandas import Series
 
 from pandas_ta_classic.overlap.hlc3 import hlc3
 from pandas_ta_classic.overlap.ma import ma
-from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
 from pandas_ta_classic.utils._core import (
     Bound,
     OneOf,
@@ -15,6 +14,7 @@ from pandas_ta_classic.utils._core import (
     _sliding_windows,
     degenerate_div,
     nan_on_short_input,
+    pure,
 )
 
 # The source fixes the volatility window at 30 bars, independent of `length`.
@@ -23,6 +23,7 @@ _VINTER_LENGTH = 30
 
 @nan_on_short_input
 @_positive_inputs("high", "low", "close")
+@pure
 def vfi(
     high: Series,
     low: Series,
@@ -32,17 +33,11 @@ def vfi(
     coef: Annotated[float, Bound()] = 0.2,
     vcoef: Annotated[float, Bound()] = 2.5,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Volume Flow Indicator (VFI)"""
     # Validate arguments
     _length = max(length, _VINTER_LENGTH) + 1
-    high = verify_series(high, _length)
-    low = verify_series(low, _length)
-    close = verify_series(close, _length)
-    volume = verify_series(volume, _length)
-    offset = get_offset(offset)
 
     # Calculate Result, as Katsanos and LazyBear define it. The previous version
     # used the close for the typical price, a cutoff of coef * close (a 20 % move
@@ -77,14 +72,7 @@ def vfi(
     # Smooth VFI
     vfi = ma(mamode, vfi, length=3)
 
-    # Offset
-    vfi = apply_offset(vfi, offset)
-
-    vfi = apply_fill(vfi, **kwargs)
-
-    # Name and Categorize it
     vfi.name = f"VFI_{length}" + _name_tokens(("coef", coef, 0.2), ("vcoef", vcoef, 2.5))
-    vfi.category = "volume"
 
     return vfi
 

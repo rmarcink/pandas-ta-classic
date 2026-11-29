@@ -4,11 +4,12 @@ from typing import Annotated, Any
 import numpy as np
 from pandas import DataFrame, Series, concat, cut
 
-from pandas_ta_classic.utils import apply_fill, signed_series, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, Options, _bool_param, nan_on_short_input
+from pandas_ta_classic.utils import signed_series
+from pandas_ta_classic.utils._core import Bound, Flag, Options, _bool_param, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure(offset=False)
 def vp(
     close: Series,
     volume: Series,
@@ -27,8 +28,6 @@ def vp(
             "Drop lookahead=False."
         )
 
-    close = verify_series(close)
-    volume = verify_series(volume)
     sort_close = kwargs.pop("sort_close")
 
     # Setup
@@ -95,11 +94,7 @@ def vp(
         vpdf = DataFrame(result)
     vpdf[total_volume_col] = vpdf[pos_volume_col] + vpdf[neg_volume_col]
 
-    vpdf = apply_fill(vpdf, **kwargs)
-
-    # Name and Categorize it
     vpdf.name = f"VP_{width}"
-    vpdf.category = "volume"
 
     return vpdf
 

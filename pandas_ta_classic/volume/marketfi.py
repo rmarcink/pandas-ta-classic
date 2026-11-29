@@ -3,29 +3,19 @@ from typing import Any
 
 from pandas import Series
 
-from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
-    get_offset,
-    verify_series,
-)
-from pandas_ta_classic.utils._core import nan_on_short_input
+from pandas_ta_classic.utils._core import nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def marketfi(
     high: Series,
     low: Series,
     volume: Series,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Market Facilitation Index (MARKETFI)"""
     # Validate Arguments
-    high = verify_series(high)
-    low = verify_series(low)
-    volume = verify_series(volume)
-    offset = get_offset(offset)
 
     # Calculate Result
     # The range is the numerator, so non_zero_range() only ever reported
@@ -36,14 +26,7 @@ def marketfi(
     high_low_range = high - low
     marketfi_ = (high_low_range / volume).mask((volume == 0) & (high_low_range == 0), 0.0)
 
-    # Offset
-    marketfi_ = apply_offset(marketfi_, offset)
-
-    marketfi_ = apply_fill(marketfi_, **kwargs)
-
-    # Name and Categorize it
     marketfi_.name = "MARKETFI"
-    marketfi_.category = "volume"
 
     return marketfi_
 

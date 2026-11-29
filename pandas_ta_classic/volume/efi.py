@@ -5,44 +5,30 @@ from pandas import Series
 
 from pandas_ta_classic.overlap.ma import ma
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, OneOf, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, OneOf, nan_on_short_input, pure
 
 
 @nan_on_short_input
+@pure
 def efi(
     close: Series,
     volume: Series,
     length: Annotated[int, Bound(gt=0)] = 13,
     mamode: Annotated[str, OneOf(tuple(ma()))] = 'ema',
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Elder's Force Index (EFI)"""
     # Validate arguments
-    close = verify_series(close, length)
-    volume = verify_series(volume, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     pv_diff = close.diff(drift) * volume
     efi = ma(mamode, pv_diff, length=length)
 
-    # Offset
-    efi = apply_offset(efi, offset)
-
-    efi = apply_fill(efi, **kwargs)
-
-    # Name and Categorize it
     efi.name = f"EFI_{length}"
-    efi.category = "volume"
 
     return efi
 

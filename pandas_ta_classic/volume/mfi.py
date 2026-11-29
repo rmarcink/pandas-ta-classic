@@ -7,18 +7,15 @@ from pandas import Series
 from pandas_ta_classic import Imports
 from pandas_ta_classic.overlap.hlc3 import hlc3
 from pandas_ta_classic.utils import (
-    apply_fill,
-    apply_offset,
     get_drift,
-    get_offset,
-    verify_series,
 )
-from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, skip_leading_nan
+from pandas_ta_classic.utils._core import Bound, Flag, _positive_inputs, nan_on_short_input, pure, skip_leading_nan
 
 
 @nan_on_short_input
 @_positive_inputs("high", "low", "close")
 @skip_leading_nan("high", "low", "close", "volume")
+@pure
 def mfi(
     high: Series,
     low: Series,
@@ -27,17 +24,11 @@ def mfi(
     length: Annotated[int, Bound(gt=0)] = 14,
     talib: Annotated[bool, Flag()] = False,
     drift: int | None = None,
-    offset: int | None = None,
     **kwargs: Any,
 ) -> Series:
     """Indicator: Money Flow Index (MFI)"""
     # Validate arguments
-    high = verify_series(high, length)
-    low = verify_series(low, length)
-    close = verify_series(close, length)
-    volume = verify_series(volume, length)
     drift = get_drift(drift)
-    offset = get_offset(offset)
 
     # Calculate Result
     # TA-Lib cannot express a non-default drift; run natively instead of ignoring it
@@ -71,14 +62,7 @@ def mfi(
     # A bar whose input is missing has no value; the state carries across it.
     mfi = mfi.mask((high.isna() | low.isna() | close.isna() | volume.isna()).to_numpy())
 
-    # Offset
-    mfi = apply_offset(mfi, offset)
-
-    mfi = apply_fill(mfi, **kwargs)
-
-    # Name and Categorize it
     mfi.name = f"MFI_{length}"
-    mfi.category = "volume"
 
     return mfi
 
