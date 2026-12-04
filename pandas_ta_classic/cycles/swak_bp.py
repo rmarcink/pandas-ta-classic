@@ -39,8 +39,8 @@ def swak_bp(
 ) -> Series | None:
     """Indicator: Swiss Army Knife Band-Pass Filter (SWAK_BP)"""
     # Validate Arguments
-    # TA-Lib's lower limits. They also keep the pass band's half width 4 * pi * delta / length
-    # below a quarter turn, which needs delta < length / 8.
+    # TA-Lib's range: length from 5, delta from 0.05 (both declared) to 0.5 (Bound has no <=). It also keeps
+    # the pass band's half width 4 * pi * delta / length below a quarter turn, which needs delta < length / 8.
     if delta > 0.5:
         raise ValueError(f"swak_bp() delta must be <= 0.5, got {delta}")
     close = verify_series(close)
