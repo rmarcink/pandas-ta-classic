@@ -121,6 +121,28 @@ class TestMismatchedLengths:
         with pytest.raises(ValueError, match=r"adx\(\) inputs share no index labels"):
             ta.adx(later, low, close)
 
+    @pytest.mark.parametrize(("name", "key"), [("obv", "volume"), ("atr", "high"), ("beta", "benchmark")])
+    def test_a_repeated_label_that_cannot_be_aligned_names_the_input(self, name, key):
+        """A label that occurs twice has two values for one bar of close: no way to tell which one belongs to it."""
+        close = pd.Series(100.0 + np.arange(60) % 7, index=pd.date_range("2020-01-01", periods=60))
+        inputs = {"close": close, key: close.set_axis([*close.index[:-1], close.index[-2]])}
+        if name == "atr":
+            inputs["low"] = close - 1
+        with pytest.raises(ValueError, match=rf"^{name}\(\) {key} has repeated index labels"):
+            getattr(ta, name)(**inputs)
+
+    def test_a_repeated_label_every_input_shares_still_computes(self):
+        close = pd.Series(100.0 + np.arange(60) % 7, index=pd.date_range("2020-01-01", periods=60))
+        close.index = [*close.index[:-1], close.index[-2]]
+        assert len(ta.obv(close, close)) == 60
+
+    def test_a_window_far_longer_than_the_input_reads_nan(self):
+        """t3 chains six averages, so it needs about six windows of input."""
+        close = pd.Series(100.0 + np.arange(100) % 7)
+        result = ta.t3(close, length=200)
+        assert len(result) == 100
+        assert result.isna().all()
+
     def test_partially_overlapping_inputs_still_align(self):
         dates = pd.date_range("2020-01-01", periods=len(_C), freq="D")
         close = _C.set_axis(dates)

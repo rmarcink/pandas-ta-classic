@@ -14,6 +14,8 @@ from pandas_ta_classic.utils._njit import njit
 def _frama_loop(price: np.ndarray, alpha: np.ndarray, start: int) -> np.ndarray:
     """FRAMA = alpha * price + (1 - alpha) * FRAMA[1], seeded with the price on bar ``start - 1``."""
     result = np.full(price.size, np.nan)
+    if start > price.size:  # no bar to seed from: every bar is warm-up
+        return result
     previous = price[start - 1]
     for i in range(start, price.size):
         previous = alpha[i] * price[i] + (1.0 - alpha[i]) * previous

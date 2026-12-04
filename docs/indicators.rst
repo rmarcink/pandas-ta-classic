@@ -20,13 +20,15 @@ Indicators Reference
 Input Shorter Than the Window
 -----------------------------
 
-An indicator handed fewer rows than its window returns an all-NaN result, the
-same way ``close.rolling(50).mean()`` does on 10 rows. The result keeps the
-input's index and the usual name and columns, so
-``df.ta.sma(length=50, append=True)`` on a short frame adds an all-NaN
-``SMA_50`` column instead of nothing. Before 0.9.0 these calls returned
-``None``; test for short data with ``result.isna().all()``. Empty input
-is the zero-row case of the same rule.
+An indicator handed fewer rows than its window returns NaN where the window
+is not full, the same way ``close.rolling(50).mean()`` does on 10 rows. A short
+input reads what the same rows read in a longer one: a column whose window the
+input fills has its values, the others are NaN (``stochf`` on 5 bars has
+``%K`` on the last bar; ``%D`` needs 7). The result keeps the input's index and
+the usual name and columns, so ``df.ta.sma(length=50, append=True)`` on a short
+frame adds an all-NaN ``SMA_50`` column instead of nothing. Before 0.9.0 these
+calls returned ``None``; test for short data with ``result.isna().all()``.
+Empty input is the zero-row case of the same rule.
 
 Inputs of different lengths are aligned on the index labels they share, so a
 benchmark with a longer history or a volume series that starts later works as

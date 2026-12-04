@@ -280,6 +280,41 @@ def test_indicator_is_causal(frames, name, kwargs):
     assert deviations(frames, name, kwargs) == []
 
 
+def first_value_cuts(full) -> list[int]:
+    """One cut right after the first value of each column, up to the last cut point: the shortest
+    input on which that column has its first value."""
+    frame = full.to_frame() if isinstance(full, pd.Series) else full
+    firsts = {int(np.argmax(frame[c].notna().to_numpy())) for c in frame.columns if frame[c].notna().any()}
+    return sorted(k + 1 for k in firsts if k + 1 <= CUT)
+
+
+def causal_cases():
+    """Every call of the sweep that is meant to be causal."""
+    return [
+        pytest.param(name, kwargs, id=name + "".join(f"[{k}={v}]" for k, v in kwargs.items()))
+        for name in INDICATORS
+        for kwargs in candidate_calls(name)
+        if not lookahead_reason(name, kwargs)
+    ]
+
+
+@pytest.mark.parametrize("name, kwargs", causal_cases())
+def test_the_shortest_input_reads_what_the_long_input_reads(frames, name, kwargs):
+    """Cut right after a column's first value, the input still holds that value, and every other bar
+    reads as in the long input: a column with a longer window reads NaN, it does not blank the
+    others (stochf on 5 bars kept %K), and a minimum length above the warm-up (kama asked for 30
+    bars to publish its value on bar 10) or a sum whose rounding depends on the input after a bar
+    (pwma through BLAS) fails."""
+    df, _ = frames
+    full = call(df, name, kwargs)
+    found = []
+    for cut in first_value_cuts(full):
+        deviation = prefix_deviation(full, call(df.head(cut).copy(), name, kwargs))
+        if deviation is not None:
+            found.append(f"cut={cut}: {deviation}")
+    assert found == []
+
+
 @pytest.mark.parametrize("name", sorted(LOOKAHEAD_RULES))
 def test_lookahead_false_is_all_or_nothing(frames, name):
     """Where `lookahead=False` is honoured it must yield a fully causal result.

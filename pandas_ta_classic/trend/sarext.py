@@ -121,6 +121,8 @@ def _sarext_native_result(
     offsetonreverse,
 ):
     """Run the native SAREXT computation and return a signed Series."""
+    if high.shape[0] < 2:  # the first SAR comes from two bars
+        return Series(np.nan, index=high.index, dtype=float)
     # TA-Lib: a non-zero startvalue fixes the first direction by its sign and
     # |startvalue| is the first SAR; otherwise the direction comes from the
     # first bar's directional movement and the SAR from the previous bar.

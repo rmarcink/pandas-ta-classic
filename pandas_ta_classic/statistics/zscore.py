@@ -5,7 +5,7 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic.utils import apply_fill, apply_offset, degenerate_zero, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _name_tokens, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _name_tokens, _pos_int, _sliding_windows, nan_on_short_input
 
 
 @nan_on_short_input
@@ -31,7 +31,7 @@ def zscore(
     values = close.values.astype(np.float64)
     n = len(values)
     result_arr = np.full(n, np.nan, dtype=np.float64)
-    windows = np.lib.stride_tricks.sliding_window_view(values, length)
+    windows = _sliding_windows(values, length)
     window_mean = windows.mean(axis=1)
     window_std = windows.std(axis=1, ddof=ddof)
     # A window with zero variance divides 0/0. TA-Lib reads 0.0 for the

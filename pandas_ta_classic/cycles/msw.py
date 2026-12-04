@@ -83,6 +83,8 @@ def _msw_native(arr: np.ndarray, period: int, pi: float = np.pi):
     """
     tpi = 2.0 * pi
     size = len(arr)
+    if size <= period:  # the first sum needs period + 1 bars: every bar is warm-up
+        return np.full(size, np.nan), np.full(size, np.nan)
     j_arr = np.arange(period, dtype=float)
     cos_arr = np.cos(tpi * j_arr / period)
     sin_arr = np.sin(tpi * j_arr / period)

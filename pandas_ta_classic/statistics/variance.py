@@ -6,7 +6,7 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _name_tokens, _pos_int, _sliding_windows, nan_on_short_input
 
 
 def _numpy_rolling_variance(values, length, ddof, min_periods):
@@ -29,11 +29,11 @@ def _numpy_rolling_variance(values, length, ddof, min_periods):
     """
     n = len(values)
     result_arr = np.full(n, np.nan, dtype=np.float64)
-    windows = np.lib.stride_tricks.sliding_window_view(values, length)
+    windows = _sliding_windows(values, length)
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
         result_arr[length - 1 :] = windows.var(axis=1, ddof=ddof)
     if min_periods < length:
-        for pos in range(min_periods - 1, length - 1):
+        for pos in range(min_periods - 1, min(length - 1, n)):
             w = values[: pos + 1]
             with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
                 result_arr[pos] = w.var(ddof=ddof) if len(w) > ddof else np.nan

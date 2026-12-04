@@ -78,8 +78,8 @@ An argument the indicator requires and the DataFrame cannot supply raises
 ``df.ta.long_run()``, ``short_run()``, ``tsignals()``, ``xsignals()`` or
 ``mavp()`` without their Series. Both used to return ``None``, which looked
 like an ordinary empty result. Input that is merely shorter than the
-indicator's window is data rather than a mistake and still yields an all-NaN
-result.
+indicator's window is data rather than a mistake: it yields NaN where the
+window is not full, as the same rows of a longer input do.
 
 .. code-block:: python
 
