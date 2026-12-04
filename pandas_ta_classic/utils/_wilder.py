@@ -80,13 +80,14 @@ def directional_movement(high: Series, low: Series, drift: int) -> tuple[Series,
 
     +DM is the rise of the high over ``drift`` bars where it beats the fall of
     the low, -DM the fall of the low where it beats the rise of the high; the
-    other bars read 0. Values closer to 0 than epsilon read 0.0
+    other bars read 0, and a bar without one of the two reads NaN. Values closer to 0 than epsilon read 0.0
     (:func:`~pandas_ta_classic.utils._math._zero_small`).
     """
     up = high - high.shift(drift)
     dn = low.shift(drift) - low
-    pos = ((up > dn) & (up > 0)) * up
-    neg = ((dn > up) & (dn > 0)) * dn
+    # A comparison with NaN is False, so a bar without its low had read a +DM of 0.
+    pos = (((up > dn) & (up > 0)) * up).where(dn.notna())
+    neg = (((dn > up) & (dn > 0)) * dn).where(up.notna())
     return _zero_small(pos), _zero_small(neg)
 
 

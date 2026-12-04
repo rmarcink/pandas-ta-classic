@@ -1,6 +1,7 @@
 # Elder Thermometer (THERMO)
 from typing import Annotated, Any
 
+import numpy as np
 from pandas import DataFrame, Series
 
 from pandas_ta_classic.overlap.ma import ma
@@ -37,8 +38,7 @@ def thermo(
     thermoL = (low.shift(drift) - low).abs()
     thermoH = (high - high.shift(drift)).abs()
 
-    thermo = thermoL
-    thermo = thermo.where(thermoH < thermoL, thermoH)
+    thermo = np.maximum(thermoL, thermoH)  # NaN where either is missing
     thermo.index = high.index
 
     thermo_ma = ma(mamode, thermo, length=length)
