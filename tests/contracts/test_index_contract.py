@@ -249,6 +249,22 @@ def _assert_offset_is_a_shift(name: str, frame: dict[str, pd.Series], kwargs: di
     return plain
 
 
+@pytest.mark.parametrize("lead", [0, 20], ids=["plain", "leading-nan"])
+@pytest.mark.parametrize("name", [n for n in INDICATORS if n not in _EXEMPT and _accepts(n, "offset")])
+def test_offset_keeps_the_name_and_category(name: str, lead: int, frame: dict[str, pd.Series]) -> None:
+    """``shift`` builds a new object, and a DataFrame's ``name`` and ``category`` stay behind.
+
+    supertrend set them before the shift, so an ``offset`` lost them, and a leading
+    NaN run or a short input, whose result is rebuilt from them, raised
+    AttributeError. ``lead`` takes that path.
+    """
+    data = {key: series.copy() for key, series in frame.items()}
+    for series in data.values():
+        series.iloc[:lead] = np.nan
+    for plain, changed in zip(_results(name, data), _results(name, data, offset=_OFFSET), strict=True):
+        assert (getattr(changed, "name", None), getattr(changed, "category", None)) == (plain.name, plain.category)
+
+
 # The four indicators that append threshold and crossing columns on request. Those
 # columns are built by `utils/_signals.py`, which takes an `offset` of its own, so
 # they reach the shift through a second code path the sweep above never runs. The
