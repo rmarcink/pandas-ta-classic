@@ -382,8 +382,7 @@ def test_short_series_passed_through_kwargs_read_as_in_a_longer_input(extra: str
 def test_short_input_returns_result(name: str) -> None:
     """No window (or a window <= 3 rows), so a real result comes back."""
     result = _call(name)
-    assert result is not None, f"{name} now returns None on {_N_SHORT} rows"
-    assert isinstance(result, (pd.Series, pd.DataFrame, tuple))
+    assert isinstance(result, (pd.Series, pd.DataFrame))
 
 
 def test_cdl_pattern_on_fewer_bars_than_a_window() -> None:
