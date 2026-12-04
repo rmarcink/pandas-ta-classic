@@ -62,6 +62,9 @@ def mavp(
     close = verify_series(close, maxperiod)
     periods = verify_series(periods)
     offset = get_offset(offset)
+    # A bar without a period has no window, so it reads NaN: cast to int, NaN became the smallest period.
+    known = periods.notna()
+    periods = periods.where(known, minperiod)
 
     # Calculate Result
     if Imports["talib"] and talib:
@@ -84,6 +87,8 @@ def mavp(
         close_arr = close.to_numpy(dtype=float)
         per_arr = np.clip(periods.to_numpy(dtype=float).round().astype(int), minperiod, maxperiod)
         mavp_ = Series(_mavp_sma_values(close_arr, per_arr), index=close.index)
+
+    mavp_ = mavp_.where(known)
 
     # Offset
     mavp_ = apply_offset(mavp_, offset)
