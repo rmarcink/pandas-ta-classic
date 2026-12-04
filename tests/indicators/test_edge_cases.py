@@ -131,6 +131,26 @@ class TestMismatchedLengths:
         with pytest.raises(ValueError, match=rf"^{name}\(\) {key} has repeated index labels"):
             getattr(ta, name)(**inputs)
 
+    @pytest.mark.parametrize("talib", [False, True])
+    def test_a_missing_period_reads_nan(self, talib):
+        """periods that ends early read the smallest window, SMA(2), on the bars after it."""
+        periods = pd.Series(10.0, index=_C.index[:45])
+        result = ta.mavp(_C, periods, talib=talib)
+        assert result.iloc[45:].isna().all()
+        pd.testing.assert_series_equal(result.iloc[:45], ta.mavp(_C.iloc[:45], periods, talib=talib))
+
+    @pytest.mark.parametrize(
+        ("name", "missing"),
+        [("dm", "high"), ("dm", "low"), ("minus_dm", "high"), ("plus_dm", "low"), ("thermo", "high"), ("thermo", "low")],
+    )
+    def test_a_bar_without_its_high_or_low_reads_nan(self, name, missing):
+        """A comparison with NaN is False, so the other side's move was published as the bar's value."""
+        bars = {"high": _H, "low": _L}
+        bars[missing] = bars[missing].where(_H.index < 45)
+        result = pd.DataFrame(getattr(ta, name)(**bars))
+        assert result.iloc[44].notna().all()
+        assert result.iloc[45:].isna().all(axis=None)
+
     def test_a_repeated_label_every_input_shares_still_computes(self):
         close = pd.Series(100.0 + np.arange(60) % 7, index=pd.date_range("2020-01-01", periods=60))
         close.index = [*close.index[:-1], close.index[-2]]
