@@ -38,9 +38,13 @@ def wavetrend(
     else:
         typical = (high + low + close) / 3
         esa = ema(typical, channel)
-        deviation = ema((typical - esa).abs(), channel)
+        # On a price that stands still the EMA settles up to a few ulps beside it and stops. That residue is
+        # no distance, but divided by its own average it reads +-1 / 0.015; TA-Lib's WAVETREND drops it too.
+        settled = (typical == typical.shift()) & (esa == esa.shift())
+        distance = (typical - esa).mask(settled, 0.0)
+        deviation = ema(distance.abs(), channel)
         # A price that never left its average has no deviation: CI reads 0, as TA-Lib's WAVETREND does.
-        ci = ((typical - esa) / (0.015 * deviation.where(deviation != 0))).mask(deviation == 0, 0.0)
+        ci = (distance / (0.015 * deviation.where(deviation != 0))).mask(deviation == 0, 0.0)
         wt = ema(ci, average)
         wt_signal = sma(wt, signal)
 
