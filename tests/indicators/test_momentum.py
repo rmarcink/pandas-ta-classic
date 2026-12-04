@@ -5,6 +5,7 @@ from fractions import Fraction
 import numpy as np
 import pandas as pd
 import pytest
+from hypothesis import given, settings, strategies as st
 from pandas import DataFrame, Series
 
 import pandas_ta_classic as pandas_ta
@@ -536,6 +537,23 @@ class TestTalib08MomentumGroup2:
         result = pandas_ta.wavetrend(d.high, d.low, d.close)
         assert list(result.columns) == ["WT_10_21_4", "WTs_10_21_4"]
         np.testing.assert_allclose(result["WTs_10_21_4"], result["WT_10_21_4"].rolling(4).mean(), rtol=1e-12, equal_nan=True)
+
+    @given(cents=st.integers(min_value=1, max_value=100_000), channel=st.integers(min_value=2, max_value=30))
+    @settings(max_examples=50, deadline=None)
+    def test_wavetrend_reads_zero_on_a_price_that_never_moves(self, cents, channel):
+        """The EMA of a flat price can settle a few ulps beside it; that residue is no distance."""
+        flat = pd.Series(cents / 100, index=range(4 * channel + 40))
+        result = pandas_ta.wavetrend(flat, flat, flat, channel=channel).dropna()
+        assert not result.empty
+        assert (result == 0.0).all().all()
+
+    @given(cents=st.integers(min_value=5_000, max_value=20_000))
+    @settings(max_examples=50, deadline=None)
+    def test_wavetrend_returns_to_zero_when_the_price_stops(self, cents):
+        moving = self.data.close.iloc[:100].to_numpy()
+        halted = pd.Series(np.concatenate([moving, np.full(600, cents / 100)]))
+        result = pandas_ta.wavetrend(halted, halted, halted)
+        assert result.iloc[-1].abs().max() < 1e-9
 
 
 def _exact_cti(window) -> float:
