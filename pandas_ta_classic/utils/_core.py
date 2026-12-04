@@ -416,8 +416,7 @@ def _bound_series(arguments: dict) -> list[Series]:
 
     Series inside the **kwargs bag (stc's ma1/ma2/osc, the signal helpers'
     xserie) are left out on purpose: every indicator that takes one also needs a
-    named Series, so without one the call returns None either way, and
-    ``_probe_inputs`` replaces the **kwargs Series itself.
+    named Series, and ``_probe_inputs`` replaces the **kwargs Series itself.
     """
     return [value for value in arguments.values() if isinstance(value, Series)]
 
@@ -540,11 +539,10 @@ def nan_on_short_input(fn: Callable) -> Callable:
     ``close.rolling(50).mean()`` on 10 rows returns 10 NaNs; an indicator did
     the same job by returning None, which silently dropped the column in
     ``df.ta.<indicator>(append=True)`` and turned into someone else's error
-    downstream. When a short input raises :class:`_ShortInput` inside the
-    outermost call, the call is repeated on long synthetic data of the same
-    shape to learn the output's name, columns and category, and an all-NaN
-    result with the caller's index is returned. An empty Series skips the
-    first call and gets the same all-NaN (zero-row) result.
+    downstream. A short input now runs the computation, which reads NaN where a
+    window is not full. An empty Series cannot: the call is repeated on long
+    synthetic data of the same shape to learn the output's name, columns and
+    category, and an all-NaN result with the caller's index is returned.
 
     No call returns None: a required parameter passed as None raises
     ValueError naming it, on every call, inner ones too, and the return

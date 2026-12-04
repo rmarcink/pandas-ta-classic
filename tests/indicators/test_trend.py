@@ -203,7 +203,7 @@ class TestEdecayFormula:
 # ---------------------------------------------------------------------------
 
 
-class TestPsarCloseNoneGuard:
+class TestPsarCloseValidation:
     """psar() rejects an invalid optional close with TypeError, not AttributeError."""
 
     @classmethod

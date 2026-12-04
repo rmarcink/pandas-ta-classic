@@ -135,7 +135,7 @@ class TestEmvDivisorDefault:
 # ---------------------------------------------------------------------------
 
 
-class TestAdNoneGuard:
+class TestAdInputValidation:
     """ad() raises on a missing required input and rejects an invalid open_."""
 
     @classmethod
@@ -170,7 +170,7 @@ class TestAdNoneGuard:
 # ---------------------------------------------------------------------------
 
 
-class TestCmfNoneGuard:
+class TestCmfInputValidation:
     """cmf() rejects an invalid optional open_ with TypeError."""
 
     @classmethod

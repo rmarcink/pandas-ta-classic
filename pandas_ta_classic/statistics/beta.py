@@ -21,9 +21,8 @@ def beta(
     min_periods = _pos_int(kwargs.get("min_periods"), length, "min_periods", gt=None, ge=0, lt=length + 1)
     close = verify_series(close, max(length, min_periods))
     # Not given at all is a caller error, like mavp's 'periods': returning None
-    # made df.ta.beta() indistinguishable from a short-input result. A
-    # benchmark that is too short still returns None, under the short-input
-    # contract. strategy("all") leaves beta out unless a benchmark= is passed.
+    # made df.ta.beta() indistinguishable from a short-input result.
+    # strategy("all") leaves beta out unless a benchmark= is passed.
     if benchmark is None:
         raise ValueError("beta() requires a 'benchmark' Series; it has no default")
     benchmark = verify_series(benchmark, max(length, min_periods))
