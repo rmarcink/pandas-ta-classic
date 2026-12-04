@@ -100,7 +100,7 @@ _NATIVE_PATTERNS = _discover_native_patterns()
 
 
 def _run_one_cdl_pattern(n, open_, high, low, close, pta_patterns, scalar, offset, result, **kwargs):
-    """Compute and store one candle pattern by name; skip it when the input is too short for it."""
+    """Compute and store one candle pattern by name."""
     col_name = f"CDL_{n.upper()}"
     if n in pta_patterns:
         pattern_result = pta_patterns[n](open_, high, low, close, offset=offset, scalar=scalar, **kwargs)

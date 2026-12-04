@@ -510,17 +510,22 @@ def _require_shared_index(indicator: str, sig: inspect.Signature, args: tuple, k
             )
 
 
-def _aligned_inputs(sig: inspect.Signature, args: tuple, kwargs: dict) -> tuple[tuple, dict]:
+def _aligned_inputs(indicator: str, sig: inspect.Signature, args: tuple, kwargs: dict) -> tuple[tuple, dict]:
     """Every Series argument on close's index (or the first Series's), so inputs of different lengths meet
     on the labels they share. Left to pandas, a body that compares two of them raised ("Can only compare
-    identically-labeled Series objects") and a mask over one of them did not line up with the result."""
+    identically-labeled Series objects") and a mask over one of them did not line up with the result.
+    A label that occurs twice in an input has two values for one bar, so that input raises ValueError."""
     indexes = [v.index for v in (*args, *kwargs.values()) if isinstance(v, Series)]
     if len(indexes) < 2 or all(i is indexes[0] or i.equals(indexes[0]) for i in indexes[1:]):
         return args, kwargs  # one index: nothing to align (every call of df.ta, every inner call)
     bound = sig.bind_partial(*args, **kwargs)
     series = {k: v for k, v in bound.arguments.items() if isinstance(v, Series)}
     anchor = series.get("close", next(iter(series.values()))).index
-    bound.arguments.update({k: v.reindex(anchor) for k, v in series.items()})
+    for key, value in series.items():
+        if not value.index.is_unique and not value.index.equals(anchor):
+            repeated = value.index[value.index.duplicated()][0]
+            raise ValueError(f"{indicator}() {key} has repeated index labels ({repeated!r}), so it cannot be aligned with the other inputs")
+        bound.arguments[key] = value.reindex(anchor)
     return bound.args, bound.kwargs
 
 
@@ -626,7 +631,7 @@ def nan_on_short_input(fn: Callable) -> Callable:
                 logger.warning(f"[X] Series has 0 rows; {fn.__name__}() result is all NaN.")
             else:
                 _require_shared_index(fn.__name__, sig, args, kwargs)
-                args, kwargs = _aligned_inputs(sig, args, kwargs)
+                args, kwargs = _aligned_inputs(fn.__name__, sig, args, kwargs)
                 result = fn(*args, **kwargs)
                 if _has_no_value(result):
                     rows = next(v.size for v in (*args, *kwargs.values()) if isinstance(v, Series))
