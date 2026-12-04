@@ -42,7 +42,7 @@ import pandas as pd
 import pytest
 
 import pandas_ta_classic as ta
-from tests.contracts import COLUMNS, INDICATORS, candidate_calls
+from tests.contracts import COLUMNS, INDICATORS, candidate_calls, kwargs_options
 
 # Number of bars in the synthetic frame, and the prefix lengths compared
 # against it.  Two cuts so both a short and a long history are exercised.
@@ -270,11 +270,12 @@ def first_value_cuts(full) -> list[int]:
 
 
 def causal_cases():
-    """Every call of the sweep that is meant to be causal."""
+    """Every call of the sweep that is meant to be causal, and one with ``min_periods`` where the
+    indicator takes it: its first value then comes from a window that is not full."""
     return [
         pytest.param(name, kwargs, id=name + "".join(f"[{k}={v}]" for k, v in kwargs.items()))
         for name in INDICATORS
-        for kwargs in candidate_calls(name)
+        for kwargs in candidate_calls(name) + ([{"min_periods": 2}] if "min_periods" in kwargs_options(name) else [])
         if not lookahead_reason(name, kwargs)
     ]
 

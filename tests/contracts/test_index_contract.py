@@ -254,9 +254,8 @@ def _assert_offset_is_a_shift(name: str, frame: dict[str, pd.Series], kwargs: di
 def test_offset_keeps_the_name_and_category(name: str, lead: int, frame: dict[str, pd.Series]) -> None:
     """``shift`` builds a new object, and a DataFrame's ``name`` and ``category`` stay behind.
 
-    supertrend set them before the shift, so an ``offset`` lost them, and a leading
-    NaN run or a short input, whose result is rebuilt from them, raised
-    AttributeError. ``lead`` takes that path.
+    supertrend set them before the shift, so an ``offset`` lost them. ``lead`` takes
+    the path that rebuilds the result around a leading NaN run.
     """
     data = {key: series.copy() for key, series in frame.items()}
     for series in data.values():
