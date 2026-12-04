@@ -439,8 +439,9 @@ JIT Parity Tests
 **Why:** ``@njit`` kernels run compiled when numba is installed and as plain
 Python otherwise, so users with the ``performance`` extra run different code.
 ``test_numba_parity.py`` compares every indicator and candle pattern between
-the two paths (1e-12 relative). It skips without numba; the CI job
-``testing-numba`` installs it.
+the two paths (1e-12 relative), and every indicator with one input shorter than
+the others, where a compiled loop could read past the end of an array. It skips
+without numba; the CI job ``testing-numba`` installs it.
 
 **Run:** ``python -m pytest tests/indicators/test_numba_parity.py -v``
 
