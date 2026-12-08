@@ -18,10 +18,10 @@ import pytest
 import pandas_ta_classic as ta
 from pandas_ta_classic._indicator_loader import _find_indicator_func
 from pandas_ta_classic.overlap.ma import _MA_DISPATCH
-from pandas_ta_classic.utils._core import _TAL_MA_TYPES
+from pandas_ta_classic.utils._core import _TAL_MA_TYPES, Bound
 from pandas_ta_classic.utils._keywords import _MA_OPTIONS
 from tests.config import get_sample_data
-from tests.contracts import INDICATORS, inputs, spy as _spy
+from tests.contracts import INDICATORS, declared, inputs, params, spy as _spy
 from tests.meta.test_docstring_params import _accepted
 
 pytestmark = pytest.mark.skipif(not ta.Imports["talib"], reason="needs TA-Lib")
@@ -211,6 +211,42 @@ def test_a_mamode_talib_lacks_runs_natively(name, mamode):
     close = get_sample_data().close.iloc[:300]
     func = getattr(ta, name)
     assert _same(func(close, mamode=mamode, talib=True), func(close, mamode=mamode, talib=False))
+
+
+# Values at the edge of the ranges: TA-Lib rejects a period of 1 and the MAMA
+# limits outside 0.01 to 0.99, where native computes.
+_INT_EDGES = (0, 1, 2, 3)
+_FLOAT_EDGES = (-1.0, 0.0, 1e-9, 0.001, 0.01, 0.5, 0.99, 0.995, 1.0, 1.5)
+_PATHS_DIFFER = {
+    ("mavp", "mamode"): "KEPT: native computes only mamode=0 (SMA) and raises pointing to talib=True for the others",
+}
+
+
+def _bounded_parameters():
+    return [(n, p) for n in _talib_indicators() for p, d in declared(n).items() if isinstance(d.marker, Bound) and not d.in_kwargs]
+
+
+def _outcome(func, **kwargs) -> str:
+    try:
+        func(**kwargs)
+    except Exception as e:  # noqa: BLE001 -- TA-Lib raises a bare Exception for a value it rejects
+        return type(e).__name__
+    return "computes"
+
+
+@pytest.mark.parametrize(("name", "param"), params(_bounded_parameters(), _PATHS_DIFFER))
+def test_a_value_talib_rejects_runs_natively(name, param):
+    """rsi(length=1, talib=True) raised TA-Lib's bare Exception("Bad Parameter") where
+    talib=False computes. A value TA-Lib rejects is one it cannot express, so the call
+    computes natively, and both paths compute or raise alike (AGENTS.md rule 6)."""
+    func, kwargs = getattr(ta, name), inputs(name, _spy(300).astype(float))
+    differ = []
+    for value in _INT_EDGES if declared(name)[param].integer else _FLOAT_EDGES:
+        native = _outcome(func, **kwargs, **{param: value}, talib=False)
+        talib = _outcome(func, **kwargs, **{param: value}, talib=True)
+        if native != talib:
+            differ.append(f"{param}={value}: talib=False {native}, talib=True {talib}")
+    assert not differ, f"{name}: " + "; ".join(differ)
 
 
 # ---------------------------------------------------------------------------
