@@ -5,7 +5,7 @@ import numpy as np
 from pandas import Series
 
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, _pos_int, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, _pos_int, _window_rows, nan_on_short_input
 
 
 @nan_on_short_input
@@ -29,8 +29,7 @@ def median(
     n = len(values)
     result_arr = np.full(n, np.nan, dtype=np.float64)
     if n >= length:
-        windows = np.lib.stride_tricks.sliding_window_view(values, length)
-        result_arr[length - 1 :] = np.median(windows, axis=1)
+        result_arr[length - 1 :] = _window_rows(values, length, lambda w: np.median(w, axis=1))
     if min_periods < length:
         for pos in range(min_periods - 1, min(length - 1, n)):
             result_arr[pos] = np.median(values[: pos + 1])
