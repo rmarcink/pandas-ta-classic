@@ -44,8 +44,9 @@ def np_rolling_moments(values: np.ndarray, length: int, *orders: int, min_period
     # Pre-allocate output arrays filled with NaN.
     results: list[np.ndarray] = [np.full(n, np.nan, dtype=np.float64) for _ in orders]
 
-    # Vectorised computation over all full-length windows.
-    if n >= length:
+    # Vectorised computation over all full-length windows, a block of rows at a time.
+    # Without orders there is nothing to stack, and nothing to return.
+    if n >= length and orders:
 
         def moments(windows: np.ndarray) -> np.ndarray:
             dev = windows - windows.mean(axis=1, keepdims=True)
