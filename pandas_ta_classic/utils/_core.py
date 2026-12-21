@@ -910,6 +910,25 @@ def verify_series(series: Series, min_length: float | None = None) -> Series | N
     return None
 
 
+# Values per block of windows in _window_rows: a temporary of one block takes 8 MiB.
+_WINDOW_BLOCK = 2**20
+
+
+def _window_rows(values: np.ndarray, length: int, reduce: Callable[[np.ndarray], Any]) -> Any:
+    """``reduce`` over every full window of *values*, a block of rows at a time.
+
+    ``reduce`` takes a ``(rows, length)`` block of ``sliding_window_view(values, length)``
+    and returns one value per row (an array of ``rows``, or ``(rows, k)`` for ``k`` results).
+    The view costs nothing, but a reduction over all of it at once allocates temporaries of
+    every window: a million bars at length 2000 took 15 GiB. In blocks of about
+    ``_WINDOW_BLOCK`` values each temporary stays small, and each row is reduced exactly as
+    it was in one piece. Needs ``len(values) >= length``.
+    """
+    windows = np.lib.stride_tricks.sliding_window_view(values, length)
+    step = max(1, _WINDOW_BLOCK // length)
+    return np.concatenate([reduce(windows[i : i + step]) for i in range(0, len(windows), step)])
+
+
 def _sliding_weighted_ma(close: Series, length: int, weights: Any) -> Series:
     """Vectorised weighted MA via sliding_window_view.
 

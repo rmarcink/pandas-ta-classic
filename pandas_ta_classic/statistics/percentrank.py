@@ -6,7 +6,7 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, _window_rows, nan_on_short_input
 
 
 @nan_on_short_input
@@ -34,13 +34,7 @@ def percentrank(
         values = close.to_numpy(dtype=float)
         result = np.full(values.size, np.nan)
         if values.size > length:
-            windows = np.lib.stride_tricks.sliding_window_view(values, length + 1)
-            # Compared in blocks of rows, so a temporary holds about 2**20 values at most;
-            # in one piece, a million bars at length 500 took 500 MiB.
-            step = max(1, 2**20 // (length + 1))
-            below = np.concatenate(
-                [(block[:, :-1] < block[:, -1:]).sum(axis=1) for block in (windows[i : i + step] for i in range(0, len(windows), step))]
-            )
+            below = _window_rows(values, length + 1, lambda w: (w[:, :-1] < w[:, -1:]).sum(axis=1))
             rank = 100.0 * below / length
             # A missing bar in the window or on the bar itself has no rank.
             missing = np.concatenate(([0], np.cumsum(np.isnan(values))))
