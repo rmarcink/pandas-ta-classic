@@ -971,11 +971,14 @@ def _sliding_argextreme(series: Series, length: int, argfunc: Any, reverse: bool
     m = arr.shape[0]
     result = np.full(m, np.nan)
     if length <= m:
-        windows = np.lib.stride_tricks.sliding_window_view(arr, length)
-        if reverse:
-            windows = windows[:, ::-1]
-        # argmax/argmin take a NaN for the extreme, so a window holding a missing
-        # bar pointed at the gap (maxindex jumped from 1 to 29). rolling.apply
-        # gives NaN for such a window; so does this.
-        result[length - 1 :] = np.where(np.isnan(windows).any(axis=1), np.nan, argfunc(windows, axis=1))
+
+        def arg_extreme(windows: np.ndarray) -> np.ndarray:
+            if reverse:
+                windows = windows[:, ::-1]
+            # argmax/argmin take a NaN for the extreme, so a window holding a missing
+            # bar pointed at the gap (maxindex jumped from 1 to 29). rolling.apply
+            # gives NaN for such a window; so does this.
+            return np.where(np.isnan(windows).any(axis=1), np.nan, argfunc(windows, axis=1))
+
+        result[length - 1 :] = _window_rows(arr, length, arg_extreme)
     return Series(result, index=series.index)
