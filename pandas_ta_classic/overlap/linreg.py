@@ -6,7 +6,7 @@ from pandas import Series
 
 from pandas_ta_classic import Imports
 from pandas_ta_classic.utils import apply_fill, apply_offset, degenerate_zero, get_offset, verify_series
-from pandas_ta_classic.utils._core import Bound, Flag, Options, nan_on_short_input
+from pandas_ta_classic.utils._core import Bound, Flag, Options, _window_rows, nan_on_short_input
 
 # TA-Lib dispatch map: (angle, intercept, slope, tsf) → (module, function)
 _TALIB_DISPATCH = {
@@ -38,7 +38,7 @@ def _linreg_output(
     no flag is set the default end-point regression value is returned.
 
     Args:
-        windows (np.ndarray): Shape ``(n - length + 1, length)`` sliding view.
+        windows (np.ndarray): Shape ``(rows, length)``, a block of the sliding view.
         x_arr (np.ndarray): ``[0, 1, …, length-1]`` index array.
         x_sum (float): Precomputed sum of *x_arr*.
         x2_sum (float): Precomputed sum of squares of *x_arr*.
@@ -131,7 +131,7 @@ def linreg(
             _use_talib = False  # fall through to native
 
     if not _use_talib:
-        # Calculate Result — fully vectorised OLS over all windows at once.
+        # Calculate Result — vectorised OLS over a block of windows at a time.
         # x = [0, 1, ..., L-1] matches TA-Lib convention; precompute scalar sums.
         x_arr = np.arange(length, dtype=float)
         x_sum = 0.5 * length * (length - 1)
@@ -142,20 +142,23 @@ def linreg(
             # Not a single full window fits, so every position is undefined.
             linreg = Series(np.nan, index=close.index)
         else:
-            windows = np.lib.stride_tricks.sliding_window_view(np.array(close, dtype=float), length)  # (n-L+1, L)
-            linreg_ = _linreg_output(
-                windows,
-                x_arr,
-                x_sum,
-                x2_sum,
-                divisor,
+            linreg_ = _window_rows(
+                np.array(close, dtype=float),
                 length,
-                slope,
-                intercept,
-                angle,
-                degrees,
-                r,
-                tsf,
+                lambda windows: _linreg_output(
+                    windows,
+                    x_arr,
+                    x_sum,
+                    x2_sum,
+                    divisor,
+                    length,
+                    slope,
+                    intercept,
+                    angle,
+                    degrees,
+                    r,
+                    tsf,
+                ),
             )
 
             linreg = Series(np.concatenate([[np.nan] * (length - 1), linreg_]), index=close.index)
