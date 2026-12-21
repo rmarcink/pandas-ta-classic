@@ -45,12 +45,12 @@ def np_rolling_moments(values: np.ndarray, length: int, *orders: int, min_period
     results: list[np.ndarray] = [np.full(n, np.nan, dtype=np.float64) for _ in orders]
 
     # Vectorised computation over all full-length windows, a block of rows at a time.
-    # Without orders there is nothing to stack, and nothing to return.
-    if n >= length and orders:
+    if n >= length:
 
         def moments(windows: np.ndarray) -> np.ndarray:
             dev = windows - windows.mean(axis=1, keepdims=True)
-            return np.column_stack([(dev**k).sum(axis=1) for k in orders])
+            # (rows, orders); np.array, not column_stack, which raises when no order was asked
+            return np.array([(dev**k).sum(axis=1) for k in orders]).T
 
         sums = _window_rows(arr, length, moments)
         for i in range(len(orders)):

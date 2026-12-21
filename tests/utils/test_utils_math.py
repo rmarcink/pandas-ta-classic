@@ -272,6 +272,12 @@ class TestNpRollingMoments:
         assert self.fn(self.arr, 3) == ()
         assert self.fn(self.arr, 9) == ()  # length past the input
 
+    def test_two_dimensional_values_raise_without_orders_too(self):
+        # skipping the windows when no order was asked returned () for a 2-D array
+        for orders in ((), (2,)):
+            with pytest.raises(ValueError):
+                self.fn(np.ones((5, 5)), 3, *orders)
+
     # ------------------------------------------------------------------
     # Default min_periods == length: first (length-1) slots are NaN
     # ------------------------------------------------------------------
