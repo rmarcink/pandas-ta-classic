@@ -59,10 +59,11 @@ SHORT_CASES = {
 }
 
 
-@pytest.mark.parametrize("block", [1, 64, 1_000])
+@pytest.mark.parametrize("block", [1, 150, 1_000])
 @pytest.mark.parametrize("name", SHORT_CASES)
 def test_the_block_size_changes_no_bit(name, block, monkeypatch):
-    # a block of 1 value holds one window; 64 and 1,000 values cut the windows into uneven blocks
+    # a block of 1 value holds one window; 150 and 1,000 values hold 2-3 and 19-20 windows of 50-51,
+    # so the last block is shorter than the others
     whole = _frame(SHORT_CASES[name]())
     monkeypatch.setattr("pandas_ta_classic.utils._core._WINDOW_BLOCK", block)
     blocked = _frame(SHORT_CASES[name]())
