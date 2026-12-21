@@ -267,6 +267,11 @@ class TestNpRollingMoments:
         (m2,) = self.fn(self.arr, 3, 2)
         assert m2.dtype == np.float64
 
+    def test_no_orders_returns_an_empty_tuple(self):
+        # the blocked reduction stacked no per-order sums and raised
+        assert self.fn(self.arr, 3) == ()
+        assert self.fn(self.arr, 9) == ()  # length past the input
+
     # ------------------------------------------------------------------
     # Default min_periods == length: first (length-1) slots are NaN
     # ------------------------------------------------------------------
