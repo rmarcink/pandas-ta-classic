@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 from pandas import DataFrame, Series
 
-from ._core import _bool_param, _pos_int, _require_input, degenerate_zero, verify_series
+from ._core import _bool_param, _pos_int, _require_input, _window_rows, degenerate_zero, verify_series
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +46,14 @@ def np_rolling_moments(values: np.ndarray, length: int, *orders: int, min_period
 
     # Vectorised computation over all full-length windows.
     if n >= length:
-        windows = np.lib.stride_tricks.sliding_window_view(arr, length)
-        mean = windows.mean(axis=1, keepdims=True)
-        dev = windows - mean
-        for i, k in enumerate(orders):
-            results[i][length - 1 :] = (dev**k).sum(axis=1)
+
+        def moments(windows: np.ndarray) -> np.ndarray:
+            dev = windows - windows.mean(axis=1, keepdims=True)
+            return np.column_stack([(dev**k).sum(axis=1) for k in orders])
+
+        sums = _window_rows(arr, length, moments)
+        for i in range(len(orders)):
+            results[i][length - 1 :] = sums[:, i]
 
     # Scalar computation for partial windows when min_periods < length.
     if min_periods < length:
