@@ -39,6 +39,41 @@ CASES = {
 }
 
 
+_short = _close.iloc[:3_000].copy()
+_short.iloc[[700, 1_500]] = np.nan  # windows holding a missing bar
+_short.iloc[2_000:2_100] = _short.iloc[2_000]  # flat windows
+SHORT_CASES = {
+    "variance": lambda: ta.variance(_short, 50, ddof=1, min_periods=5),
+    "zscore": lambda: ta.zscore(_short, 50),
+    "mad": lambda: ta.mad(_short, 50),
+    "median": lambda: ta.median(_short, 50),
+    "quantile": lambda: ta.quantile(_short, 50, q=0.3),
+    "entropy": lambda: ta.entropy(_short, 50),
+    "skew": lambda: ta.skew(_short, 50),
+    "kurtosis": lambda: ta.kurtosis(_short, 50),
+    "linreg": lambda: ta.linreg(_short, 50),
+    "linreg_r": lambda: ta.linreg(_short, 50, r=True),
+    "minmaxindex": lambda: ta.minmaxindex(_short, 50),
+    "aroon": lambda: ta.aroon(_short + 1, _short - 1, 50),
+    "percentrank": lambda: ta.percentrank(_short, 50),
+}
+
+
+@pytest.mark.parametrize("block", [1, 64, 1_000])
+@pytest.mark.parametrize("name", SHORT_CASES)
+def test_the_block_size_changes_no_bit(name, block, monkeypatch):
+    # a block of 1 value holds one window; 64 and 1,000 values cut the windows into uneven blocks
+    whole = _frame(SHORT_CASES[name]())
+    monkeypatch.setattr("pandas_ta_classic.utils._core._WINDOW_BLOCK", block)
+    blocked = _frame(SHORT_CASES[name]())
+    pd.testing.assert_frame_equal(blocked, whole, check_exact=True)
+    assert blocked.to_numpy().tobytes() == whole.to_numpy().tobytes()
+
+
+def _frame(result):
+    return result.to_frame() if isinstance(result, pd.Series) else result
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_a_long_window_stays_within_a_fixed_memory_budget(name):
     CASES[name]()  # load the module and warm any cache outside the measurement
